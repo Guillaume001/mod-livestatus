@@ -29,7 +29,7 @@ from shinken.objects import NotificationWay
 from shinken.misc.regenerator import Regenerator
 from shinken.util import safe_print, get_obj_full_name
 from shinken.log import logger
-from livestatus_query_metainfo import HINT_NONE, HINT_HOST, HINT_HOSTS, HINT_SERVICES_BY_HOST, HINT_SERVICE, HINT_SERVICES_BY_HOSTS, HINT_SERVICES, HINT_HOSTS_BY_GROUP, HINT_SERVICES_BY_GROUP, HINT_SERVICES_BY_HOSTGROUP
+from .livestatus_query_metainfo import HINT_NONE, HINT_HOST, HINT_HOSTS, HINT_SERVICES_BY_HOST, HINT_SERVICE, HINT_SERVICES_BY_HOSTS, HINT_SERVICES, HINT_HOSTS_BY_GROUP, HINT_SERVICES_BY_GROUP, HINT_SERVICES_BY_HOSTGROUP
 
 
 def itersorted(self, hints=None):
@@ -44,28 +44,28 @@ def itersorted(self, hints=None):
         try:
             preselected_ids = [self._id_by_host_name_heap[hints['host_name']]]
             preselection = True
-        except Exception, exp:
+        except Exception as exp:
             # This host is unknown
             pass
     elif hints['target'] == HINT_HOSTS:
         try:
             preselected_ids = [self._id_by_host_name_heap[h] for h in hints['host_name'] if h in self._id_by_host_name_heap]
             preselection = True
-        except Exception, exp:
+        except Exception as exp:
             # This host is unknown
             pass
     elif hints['target'] == HINT_HOSTS_BY_GROUP:
         try:
             preselected_ids = self._id_by_hostgroup_name_heap[hints['hostgroup_name']]
             preselection = True
-        except Exception, exp:
+        except Exception as exp:
             # This service is unknown
             pass
     elif hints['target'] == HINT_SERVICES_BY_HOST:
         try:
             preselected_ids = self._id_by_host_name_heap[hints['host_name']]
             preselection = True
-        except Exception, exp:
+        except Exception as exp:
             # This service is unknown
             pass
     elif hints['target'] == HINT_SERVICE:
@@ -78,7 +78,7 @@ def itersorted(self, hints=None):
         try:
             preselected_ids = [self._id_by_service_name_heap[host_name + '/' + service_description] for host_name, service_description in hints['host_names_service_descriptions'] if host_name + '/' + service_description in self._id_by_service_name_heap]
             preselection = True
-        except Exception, exp:
+        except Exception as exp:
             logger.error("[Livestatus Regenerator] Hint_services exception: %s" % exp)
             pass
     elif hints['target'] == HINT_SERVICES_BY_HOSTS:
@@ -91,14 +91,14 @@ def itersorted(self, hints=None):
         try:
             preselected_ids = self._id_by_servicegroup_name_heap[hints['servicegroup_name']]
             preselection = True
-        except Exception, exp:
+        except Exception as exp:
             # This service is unknown
             pass
     elif hints['target'] == HINT_SERVICES_BY_HOSTGROUP:
         try:
             preselected_ids = self._id_by_hostgroup_name_heap[hints['hostgroup_name']]
             preselection = True
-        except Exception, exp:
+        except Exception as exp:
             # This service is unknown
             pass
     if 'authuser' in hints:

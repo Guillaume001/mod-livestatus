@@ -24,8 +24,8 @@
 
 import re
 import time
-from counter import Counter
-from livestatus_stack import LiveStatusStack
+from .counter import Counter
+from .livestatus_stack import LiveStatusStack
 from shinken.log import logger
 
 
@@ -296,7 +296,7 @@ class LiveStatusQueryMetainfo(object):
     def strip_table_from_column(self, column):
         """Cut off the table name, because it is possible
         to say service_state instead of state"""
-        bygroupmatch = re.compile('(\w+)by.*group').search(self.table)
+        bygroupmatch = re.compile(r'(\w+)by.*group').search(self.table)
         if bygroupmatch:
             return re.sub(re.sub('s$', '', bygroupmatch.group(1)) + '_', '', column, 1)
         else:
@@ -386,7 +386,7 @@ class LiveStatusQueryMetainfo(object):
                                 only_hosts = True
                             else:
                                 only_hosts = False
-                except Exception, exp:
+                except Exception as exp:
                     only_hosts = False
                 if only_hosts:
                     if len(hosts) == len(filter(lambda x: x[0] == 'Filter' and x[1] == 'name', self.structured_data)):
@@ -436,7 +436,7 @@ class LiveStatusQueryMetainfo(object):
                                 only_hosts = True
                             else:
                                 only_hosts = False
-                except Exception, exp:
+                except Exception as exp:
                     only_hosts = False
                 if only_hosts:
                     if len(hosts) == len(filter(lambda x: x[0] == 'Filter' and x[1] == 'host_name', self.structured_data)):
@@ -462,7 +462,7 @@ class LiveStatusQueryMetainfo(object):
                             else:
                                 only_services = False
                                 break
-                except Exception, exp:
+                except Exception as exp:
                     only_services = False
                 if only_services:
                     if len(services) == len(filter(lambda x: x[0] == 'Filter' and x[1] == 'description', self.structured_data)):

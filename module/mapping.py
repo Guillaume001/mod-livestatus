@@ -49,7 +49,7 @@ from shinken.receiverlink import ReceiverLink
 from shinken.pollerlink import PollerLink
 
 from shinken.log import logger
-from log_line import LOGCLASS_INFO, LOGCLASS_ALERT, LOGCLASS_PROGRAM, LOGCLASS_NOTIFICATION, LOGCLASS_PASSIVECHECK, LOGCLASS_COMMAND, LOGCLASS_STATE, LOGCLASS_INVALID, LOGCLASS_ALL, LOGOBJECT_INFO, LOGOBJECT_HOST, LOGOBJECT_SERVICE, LOGOBJECT_CONTACT, Logline, LoglineWrongFormat
+from .log_line import LOGCLASS_INFO, LOGCLASS_ALERT, LOGCLASS_PROGRAM, LOGCLASS_NOTIFICATION, LOGCLASS_PASSIVECHECK, LOGCLASS_COMMAND, LOGCLASS_STATE, LOGCLASS_INVALID, LOGCLASS_ALL, LOGOBJECT_INFO, LOGOBJECT_HOST, LOGOBJECT_SERVICE, LOGOBJECT_CONTACT, Logline, LoglineWrongFormat
 from shinken.misc.common import DICT_MODATTR
 
 class Problem:
@@ -71,7 +71,7 @@ def join_with_separators(request, *args):
     if request.response.outputformat == 'csv':
         try:
             return request.response.separators.pipe.join([str(arg) for arg in args])
-        except Exception, e:
+        except Exception as e:
             logger.error("[Livestatus Broker Mapping] Bang Error: %s" % e)
     elif request.response.outputformat == 'json' or request.response.outputformat == 'python':
         return args
@@ -4434,52 +4434,52 @@ for objtype in ['Host', 'Service', 'Contact', 'Command', 'Timeperiod', 'Downtime
         if 'function' in entry:
             setattr(cls, 'lsm_'+attribute, entry['function'])
             if 'datatype' in entry:
-                #getattr(cls, 'lsm_'+attribute).im_func.datatype = entry['datatype']
-                getattr(cls, 'lsm_'+attribute).im_func.datatype = entry['datatype']
+                #getattr(cls, 'lsm_'+attribute).datatype = entry['datatype']
+                getattr(cls, 'lsm_'+attribute).datatype = entry['datatype']
             elif attribute.startswith('num_'):
                 # With this, we don't need to explicitly set int datatype for attributes like num_services_hard_state_ok
-                getattr(cls, 'lsm_'+attribute).im_func.datatype = int
+                getattr(cls, 'lsm_'+attribute).datatype = int
             else:
-                getattr(cls, 'lsm_'+attribute).im_func.datatype = str
+                getattr(cls, 'lsm_'+attribute).datatype = str
         elif objtype == 'Service' and attribute.startswith('host_'):
             # Service,host_address -> Service.lsm_host_address -> Host.lsm_address
             setattr(cls, 'lsm_'+attribute, host_redirect_factory('lsm_'+attribute.replace('host_', '')))
             # Service.lsm_host_address.datatype = Host.lsm_address.datatype
-            getattr(cls, 'lsm_'+attribute).im_func.datatype = getattr(Host, 'lsm_'+attribute.replace('host_', '')).datatype
+            getattr(cls, 'lsm_'+attribute).datatype = getattr(Host, 'lsm_'+attribute.replace('host_', '')).datatype
         elif (objtype == 'Comment' or objtype == 'Downtime') and attribute.startswith('host_'):
             # Downtime,host_address -> Downtime.lsm_host_address -> "Ref".lsm_host_address
             #   ref is a host: Host.lsm_host_address works, because all lsm_* also exist as lsm_host_*
             #   ref is a service: Service.lsm_host_address works, because it's delegated to the service's host
             setattr(cls, 'lsm_'+attribute, ref_redirect_factory('lsm_'+attribute))
-            getattr(cls, 'lsm_'+attribute).im_func.datatype = getattr(Host, 'lsm_'+attribute).datatype
+            getattr(cls, 'lsm_'+attribute).datatype = getattr(Host, 'lsm_'+attribute).datatype
         elif (objtype == 'Comment' or objtype == 'Downtime') and attribute.startswith('service_'):
             # Downtime,service_state -> Downtime.lsm_service_state -> "Ref".lsm_state
             #   ref is a host: Host.lsm_state works, although it is wrong. other service-only attributes return 0
             #   ref is a service: Service.lsm_state works
             setattr(cls, 'lsm_'+attribute, ref_redirect_factory('lsm_'+attribute.replace('service_', '')))
-            getattr(cls, 'lsm_'+attribute).im_func.datatype = getattr(Service, 'lsm_'+attribute.replace('service_', '')).datatype
+            getattr(cls, 'lsm_'+attribute).datatype = getattr(Service, 'lsm_'+attribute.replace('service_', '')).datatype
         elif objtype == 'Logline' and attribute.startswith('current_service_'):
             setattr(cls, 'lsm_'+attribute, log_service_redirect_factory('lsm_'+attribute.replace('current_service_', '')))
-            getattr(cls, 'lsm_'+attribute).im_func.datatype = getattr(Service, 'lsm_'+attribute.replace('current_service_', '')).datatype
+            getattr(cls, 'lsm_'+attribute).datatype = getattr(Service, 'lsm_'+attribute.replace('current_service_', '')).datatype
         elif objtype == 'Logline' and attribute.startswith('current_host_'):
             setattr(cls, 'lsm_'+attribute, log_host_redirect_factory('lsm_'+attribute.replace('current_host_', '')))
-            getattr(cls, 'lsm_'+attribute).im_func.datatype = getattr(Host, 'lsm_'+attribute.replace('current_host_', '')).datatype
+            getattr(cls, 'lsm_'+attribute).datatype = getattr(Host, 'lsm_'+attribute.replace('current_host_', '')).datatype
         elif objtype == 'Logline' and attribute.startswith('current_contact_'):
             setattr(cls, 'lsm_'+attribute, log_contact_redirect_factory('lsm_'+attribute.replace('current_contact_', '')))
-            getattr(cls, 'lsm_'+attribute).im_func.datatype = getattr(Contact, 'lsm_'+attribute.replace('current_contact_', '')).datatype
+            getattr(cls, 'lsm_'+attribute).datatype = getattr(Contact, 'lsm_'+attribute.replace('current_contact_', '')).datatype
         else:
             pass
             # let the lambda return a default value
             # setattr(cls, 'lsm_'+attribute, lambda item, req: 0)
-            # getattr(cls, 'lsm_'+attribute).im_func.datatype =?
+            # getattr(cls, 'lsm_'+attribute).datatype =?
         # _Every_ attribute _must_ have a description
-        getattr(cls, 'lsm_'+attribute).im_func.description = entry['description']
+        getattr(cls, 'lsm_'+attribute).description = entry['description']
     if objtype == 'Host':
         # for every lsm_* there is also a lsm_host_*
         for attribute in livestatus_attribute_map['Host']:
             setattr(cls, 'lsm_host_'+attribute, getattr(cls, 'lsm_'+attribute))
-            getattr(cls, 'lsm_host_'+attribute).im_func.description = getattr(cls, 'lsm_'+attribute).im_func.description
-            getattr(cls, 'lsm_host_'+attribute).im_func.datatype = getattr(cls, 'lsm_'+attribute).im_func.datatype
+            getattr(cls, 'lsm_host_'+attribute).description = getattr(cls, 'lsm_'+attribute).description
+            getattr(cls, 'lsm_host_'+attribute).datatype = getattr(cls, 'lsm_'+attribute).datatype
         # this is for "GET downtimes\nFilter: service_description !=\n" which is used to fetch host-downtimes
         setattr(cls, 'lsm_description', lambda item, ref: '')
 
@@ -4490,37 +4490,37 @@ for objtype in ['Host', 'Service']:
         # and Service objects get an extra "servicegroup" attribute. Here we set the lsm-attributes for them
         for attribute in livestatus_attribute_map['Hostgroup']:
             setattr(cls, 'lsm_hostgroup_'+attribute, hostgroup_redirect_factory('lsm_'+attribute.replace('hostgroup_', '')))
-            getattr(cls, 'lsm_hostgroup_'+attribute).im_func.description = getattr(Hostgroup, 'lsm_'+attribute).im_func.description
-            getattr(cls, 'lsm_hostgroup_'+attribute).im_func.datatype = getattr(Hostgroup, 'lsm_'+attribute).im_func.datatype
+            getattr(cls, 'lsm_hostgroup_'+attribute).description = getattr(Hostgroup, 'lsm_'+attribute).description
+            getattr(cls, 'lsm_hostgroup_'+attribute).datatype = getattr(Hostgroup, 'lsm_'+attribute).datatype
     if objtype == 'Service':
         for attribute in livestatus_attribute_map['Servicegroup']:
             setattr(cls, 'lsm_servicegroup_'+attribute, servicegroup_redirect_factory('lsm_'+attribute.replace('servicegroup_', '')))
-            getattr(cls, 'lsm_servicegroup_'+attribute).im_func.description = getattr(Servicegroup, 'lsm_'+attribute).im_func.description
-            getattr(cls, 'lsm_servicegroup_'+attribute).im_func.datatype = getattr(Servicegroup, 'lsm_'+attribute).im_func.datatype
+            getattr(cls, 'lsm_servicegroup_'+attribute).description = getattr(Servicegroup, 'lsm_'+attribute).description
+            getattr(cls, 'lsm_servicegroup_'+attribute).datatype = getattr(Servicegroup, 'lsm_'+attribute).datatype
         # in LivestatusQuery.get_service_by_hostgroup, (copied) Service objects get an extra "hostgroup" attribute
         # and Service objects get an extra "servicegroup" attribute. Here we set the lsm-attributes for them
         for attribute in livestatus_attribute_map['Hostgroup']:
             setattr(cls, 'lsm_hostgroup_'+attribute, hostgroup_redirect_factory('lsm_'+attribute.replace('hostgroup_', '')))
-            getattr(cls, 'lsm_hostgroup_'+attribute).im_func.description = getattr(Hostgroup, 'lsm_'+attribute).im_func.description
-            getattr(cls, 'lsm_hostgroup_'+attribute).im_func.datatype = getattr(Hostgroup, 'lsm_'+attribute).im_func.datatype
+            getattr(cls, 'lsm_hostgroup_'+attribute).description = getattr(Hostgroup, 'lsm_'+attribute).description
+            getattr(cls, 'lsm_hostgroup_'+attribute).datatype = getattr(Hostgroup, 'lsm_'+attribute).datatype
 
 # Finally set some default values for the different datatypes
 for objtype in ['Host', 'Service', 'Contact', 'Command', 'Timeperiod', 'Downtime', 'Comment', 'Hostgroup', 'Servicegroup', 'Contactgroup', 'SchedulerLink', 'PollerLink', 'ReactionnerLink', 'BrokerLink', 'Problem', 'Logline', 'Config']:
     cls = [t[1] for t in table_class_map.values() if t[0] == objtype][0]
     for attribute in livestatus_attribute_map[objtype]:
         entry =  livestatus_attribute_map[objtype][attribute]
-        if not hasattr(getattr(cls, 'lsm_'+attribute).im_func, 'datatype'):
-            getattr(cls, 'lsm_'+attribute).im_func.default = 0
-        elif getattr(cls, 'lsm_'+attribute).im_func.datatype == int:
-            getattr(cls, 'lsm_'+attribute).im_func.default = 0
-        elif getattr(cls, 'lsm_'+attribute).im_func.datatype == float:
-            getattr(cls, 'lsm_'+attribute).im_func.default = 0.0
-        elif getattr(cls, 'lsm_'+attribute).im_func.datatype == str:
-            getattr(cls, 'lsm_'+attribute).im_func.default = ''
-        elif getattr(cls, 'lsm_'+attribute).im_func.datatype == list:
-            getattr(cls, 'lsm_'+attribute).im_func.default = []
-        elif getattr(cls, 'lsm_'+attribute).im_func.datatype == bool:
-            getattr(cls, 'lsm_'+attribute).im_func.default = False
+        if not hasattr(getattr(cls, 'lsm_'+attribute), 'datatype'):
+            getattr(cls, 'lsm_'+attribute).default = 0
+        elif getattr(cls, 'lsm_'+attribute).datatype == int:
+            getattr(cls, 'lsm_'+attribute).default = 0
+        elif getattr(cls, 'lsm_'+attribute).datatype == float:
+            getattr(cls, 'lsm_'+attribute).default = 0.0
+        elif getattr(cls, 'lsm_'+attribute).datatype == str:
+            getattr(cls, 'lsm_'+attribute).default = ''
+        elif getattr(cls, 'lsm_'+attribute).datatype == list:
+            getattr(cls, 'lsm_'+attribute).default = []
+        elif getattr(cls, 'lsm_'+attribute).datatype == bool:
+            getattr(cls, 'lsm_'+attribute).default = False
 
 for objtype in ['Host', 'Service', 'Contact', 'Command', 'Timeperiod', 'Downtime', 'Comment', 'Hostgroup', 'Servicegroup', 'Contactgroup', 'SchedulerLink', 'PollerLink', 'ReactionnerLink', 'BrokerLink', 'Problem', 'Logline', 'Config']:
     cls = [t[1] for t in table_class_map.values() if t[0] == objtype][0]

@@ -24,9 +24,9 @@
 
 import time
 
-from livestatus_query import LiveStatusQuery
-from livestatus_wait_query import LiveStatusWaitQuery
-from livestatus_command_query import LiveStatusCommandQuery
+from .livestatus_query import LiveStatusQuery
+from .livestatus_wait_query import LiveStatusWaitQuery
+from .livestatus_command_query import LiveStatusCommandQuery
 
 
 class LiveStatusRequest:

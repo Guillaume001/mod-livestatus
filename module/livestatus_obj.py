@@ -24,7 +24,6 @@
 
 import time
 import traceback
-import cStringIO
 
 from shinken.log import logger
 

@@ -25,10 +25,10 @@
 
 from heapq import nsmallest
 from operator import itemgetter
-from livestatus_query_metainfo import (
+from .livestatus_query_metainfo import (
     CACHE_IMPOSSIBLE, CACHE_GLOBAL_STATS, CACHE_GLOBAL_STATS_WITH_STATETYPE, CACHE_SERVICE_STATS
 )
-from counter import Counter
+from .counter import Counter
 from shinken.log import logger
 
 

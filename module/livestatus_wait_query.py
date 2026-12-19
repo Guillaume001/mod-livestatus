@@ -26,10 +26,10 @@ import time
 import os
 
 from shinken.log import logger
-from livestatus_query import LiveStatusQuery
-from livestatus_response import LiveStatusResponse
-from livestatus_constraints import LiveStatusConstraints
-from livestatus_query_metainfo import LiveStatusQueryMetainfo
+from .livestatus_query import LiveStatusQuery
+from .livestatus_response import LiveStatusResponse
+from .livestatus_constraints import LiveStatusConstraints
+from .livestatus_query_metainfo import LiveStatusQueryMetainfo
 
 
 class LiveStatusWaitQuery(LiveStatusQuery):
@@ -188,7 +188,7 @@ class LiveStatusWaitQuery(LiveStatusQuery):
                     self.pnp_path_readable = False
                 # Apply the filters on the broker's host/service/etc elements
                 result = self.get_live_data()
-        except Exception, e:
+        except Exception as e:
             import traceback
             logger.error("[Livestatus Wait Query]  Error: %s" % e)
             traceback.print_exc(32)

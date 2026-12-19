@@ -239,14 +239,14 @@ class Logline(dict):
         if hasattr(self, 'logobject') and self.logobject == LOGOBJECT_HOST:
             try:
                 setattr(self, 'log_host', datamgr.get_host(self.host_name))
-            except Exception, e:
+            except Exception as e:
                 logger.error("[Livestatus Log Lines] Error on host: %s" % e)
                 pass
         elif hasattr(self, 'logobject') and self.logobject == LOGOBJECT_SERVICE:
             try:
                 setattr(self, 'log_host', datamgr.get_host(self.host_name))
                 setattr(self, 'log_service', datamgr.get_service(self.host_name, self.service_description))
-            except Exception, e:
+            except Exception as e:
                 logger.error("[Livestatus Log Lines] Error on service: %s" % e)
                 pass
         else:

@@ -28,13 +28,13 @@ import time
 import copy
 
 from shinken.log import logger
-from mapping import table_class_map, find_filter_converter, list_livestatus_attributes, Problem
-from livestatus_response import LiveStatusResponse
-from livestatus_stack import LiveStatusStack
-from livestatus_constraints import LiveStatusConstraints
-from livestatus_query_metainfo import LiveStatusQueryMetainfo
-from livestatus_response import Separators
-from livestatus_query_error import LiveStatusQueryError
+from .mapping import table_class_map, find_filter_converter, list_livestatus_attributes, Problem
+from .livestatus_response import LiveStatusResponse
+from .livestatus_stack import LiveStatusStack
+from .livestatus_constraints import LiveStatusConstraints
+from .livestatus_query_metainfo import LiveStatusQueryMetainfo
+from .livestatus_response import Separators
+from .livestatus_query_error import LiveStatusQueryError
 
 #############################################################################
 
@@ -131,7 +131,7 @@ class LiveStatusQuery(object):
     def strip_table_from_column(self, column):
         """Cut off the table name, because it is possible
         to say service_state instead of state"""
-        bygroupmatch = re.compile('(\w+)by.*group').search(self.table)
+        bygroupmatch = re.compile(r'(\w+)by.*group').search(self.table)
         if bygroupmatch:
             return re.sub(re.sub('s$', '', bygroupmatch.group(1)) + '_', '', column, 1)
         else:
@@ -363,7 +363,7 @@ class LiveStatusQuery(object):
                 # to be a list of dicts instead a list of objects
                 self.stats_query = True
 
-        except Exception, e:
+        except Exception as e:
             import traceback
             logger.error("[Livestatus Query] Error: %s" % e)
             traceback.print_exc(32)
@@ -509,7 +509,7 @@ class LiveStatusQuery(object):
             cls = self.table_class_map[table][1]
             for attribute in cls.lsm_columns:
                 result.append({
-                    'description': getattr(cls, 'lsm_' + attribute).im_func.description,
+                    'description': getattr(cls, 'lsm_' + attribute).description,
                     'name': attribute,
                     'table': table,
                     'type': {
@@ -518,7 +518,7 @@ class LiveStatusQuery(object):
                         bool: 'int',
                         list: 'list',
                         str: 'string',
-                    }[getattr(cls, 'lsm_' + attribute).im_func.datatype],
+                    }[getattr(cls, 'lsm_' + attribute).datatype],
                 })
         self.columns = ['description', 'name', 'table', 'type']
         return result
@@ -601,10 +601,10 @@ class LiveStatusQuery(object):
             except Exception:
                 if hasattr(item, 'lsm_'+column):
                     logger.error("[Livestatus Query] This looks like a serious error: %s" % column)
-                    value = getattr(item, 'lsm_'+column).im_func.default
+                    value = getattr(item, 'lsm_'+column).__func__.default
                 else:
                     logger.error("[Livestatus Query] This looks like a serious error i can catch")
-                    value = getattr(item, 'lsm_'+column).im_func.default
+                    value = getattr(item, 'lsm_'+column).__func__.default
             output[column] = value
         return output
 
@@ -733,7 +733,7 @@ class LiveStatusQuery(object):
                 return getattr(item, attribute)(self) == reference
             except Exception:
                 if hasattr(item, attribute):
-                    return getattr(item.__class__, attribute).im_func.default == reference
+                    return getattr(item.__class__, attribute).default == reference
                 else:
                     raise LiveStatusQueryError(450, attribute.replace('lsm_', ''))
 
@@ -749,7 +749,7 @@ class LiveStatusQuery(object):
                 return getattr(item, attribute)(self).lower() == reference.lower()
             except Exception:
                 if hasattr(item, attribute):
-                    return getattr(item.__class__, attribute).im_func.default == reference
+                    return getattr(item.__class__, attribute).default == reference
                 else:
                     raise LiveStatusQueryError(450, attribute.replace('lsm_', ''))
 
@@ -765,7 +765,7 @@ class LiveStatusQuery(object):
                 return getattr(item, attribute)(self) < reference
             except Exception:
                 if hasattr(item, attribute):
-                    return getattr(item.__class__, attribute).im_func.default < reference
+                    return getattr(item.__class__, attribute).default < reference
                 else:
                     raise LiveStatusQueryError(450, attribute.replace('lsm_', ''))
 
@@ -774,7 +774,7 @@ class LiveStatusQuery(object):
                 return getattr(item, attribute)(self) > reference
             except Exception:
                 if hasattr(item, attribute):
-                    return getattr(item.__class__, attribute).im_func.default > reference
+                    return getattr(item.__class__, attribute).default > reference
                 else:
                     raise LiveStatusQueryError(450, attribute.replace('lsm_', ''))
 
@@ -783,19 +783,19 @@ class LiveStatusQuery(object):
                 return getattr(item, attribute)(self) <= reference
             except Exception:
                 if hasattr(item, attribute):
-                    return getattr(item.__class__, attribute).im_func.default <= reference
+                    return getattr(item.__class__, attribute).default <= reference
                 else:
                     raise LiveStatusQueryError(450, attribute.replace('lsm_', ''))
 
         def ge_contains_filter(item):
             try:
-                if getattr(item, attribute).im_func.datatype == list:
+                if getattr(item, attribute).__func__.datatype == list:
                     return reference in getattr(item, attribute)(self)
                 else:
                     return getattr(item, attribute)(self) >= reference
             except Exception:
                 if hasattr(item, attribute):
-                    return getattr(item.__class__, attribute).im_func.default >= reference
+                    return getattr(item.__class__, attribute).default >= reference
                 else:
                     raise LiveStatusQueryError(450, attribute.replace('lsm_', ''))
 
@@ -804,7 +804,7 @@ class LiveStatusQuery(object):
                 return getattr(item, attribute)(self) != reference
             except Exception:
                 if hasattr(item, attribute):
-                    return getattr(item.__class__, attribute).im_func.default != reference
+                    return getattr(item.__class__, attribute).default != reference
                 else:
                     raise LiveStatusQueryError(450, attribute.replace('lsm_', ''))
 
@@ -890,4 +890,4 @@ class LiveStatusQuery(object):
             # postprocess for max,min,...
             return extract_postproc
         else:
-            raise "wrong operation", operator
+            raise ValueError("wrong operation: %s" % operator)

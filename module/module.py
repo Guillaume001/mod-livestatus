@@ -54,7 +54,7 @@ import os
 import time
 import re
 import traceback
-import Queue
+import queue as Queue
 import threading
 
 #############################################################################
@@ -240,7 +240,7 @@ class LiveStatus_broker(BaseModule, Daemon):
 
         try:
             self.do_main()
-        except Exception, exp:
+        except Exception as exp:
             msg = Message(id=0, type='ICrash', data={
                 'name': self.get_name(),
                 'exception': exp,
@@ -293,7 +293,7 @@ class LiveStatus_broker(BaseModule, Daemon):
         for mod in self.modules_manager.get_internal_instances():
             try:
                 mod.manage_brok(brok)
-            except Exception, exp:
+            except Exception as exp:
                 logger.debug("[Livestatus Broker] %s" % str(exp.__dict__))
                 logger.warning("[%s] The mod %s raise an exception: %s, I'm tagging it to restart later" % (self.name, mod.get_name(), str(exp)))
                 logger.debug("[%s] Exception type: %s" % (self.name, type(exp)))

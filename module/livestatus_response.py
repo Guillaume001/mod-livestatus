@@ -27,7 +27,7 @@ from types import GeneratorType
 from collections import namedtuple
 
 import csv
-from StringIO import StringIO
+from io import StringIO
 
 try:
     from ujson import dumps, loads
@@ -47,7 +47,7 @@ except ImportError:
 #############################################################################
 
 from shinken.log import logger
-from livestatus_query_error import LiveStatusQueryError
+from .livestatus_query_error import LiveStatusQueryError
 
 #############################################################################
 
@@ -254,7 +254,7 @@ class LiveStatusResponse:
                     #logger.warning('Error on getattr(item, attribute)(query) with item=%r attribute=%r : %s ; falling back on default..' % (
                     #    item, attribute, err))
                     if hasattr(item, attribute):
-                        value = getattr(item.__class__, attribute).im_func.default
+                        value = getattr(item.__class__, attribute).default
                     else:
                         # If nothing else helps, leave the column blank
                         value = ''
