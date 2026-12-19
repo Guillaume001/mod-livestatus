@@ -145,7 +145,7 @@ class LiveStatusClientThread(threading.Thread):
                     # special case : if we already got some data,
                     # AND it ends by a '\n' :
                     if (self.buffer_list and self.buffer_list[-1]
-                            and self.buffer_list[-1][-1] == '\n'):
+                            and self.buffer_list[-1].endswith(b'\n')):
                         # then try to consider it as a valid query
                         self.logger.debug(
                             "Have a query not fully terminated but input closed by remote side.. "
@@ -171,6 +171,9 @@ class LiveStatusClientThread(threading.Thread):
     def _send_data(self, data):
         if not data:
             return
+        # socket.send() requires bytes in Python 3; responses are built as text.
+        if isinstance(data, str):
+            data = data.encode('utf-8', 'replace')
         fds = [self.client_sock]
         total_sent = 0
         len_data = len(data)
@@ -227,10 +230,14 @@ class LiveStatusClientThread(threading.Thread):
 
 
     def handle_request(self, request_data):
+        # The request is read as raw bytes from the socket; the parsing and
+        # query processing work on text, so decode it once here (Python 3).
+        if isinstance(request_data, bytes):
+            request_data = request_data.decode('utf-8', 'replace')
         response, _ = self.livestatus.handle_request(request_data)
 
         try:
-            if not isinstance(response, (LiveStatusListResponse, type(b''))):
+            if not isinstance(response, (LiveStatusListResponse, str, bytes)):
                 # must be a wait query..
                 response = self.handle_wait_query(*response)
             if response:

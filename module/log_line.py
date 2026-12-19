@@ -64,8 +64,9 @@ class Logline(dict):
                 else:
                     setattr(self, col[0], sqlite_row[idx])
         elif line != None:
-            if isinstance(line, unicode):
-                line = line.encode('UTF-8').rstrip()
+            if isinstance(line, bytes):
+                line = line.decode('utf-8', 'replace')
+            line = line.rstrip()
 
             # [1278280765] SERVICE ALERT: test_host_0
             if line[0] != '[' and line[11] != ']':

@@ -175,20 +175,20 @@ class LiveStatusRegenerator(Regenerator):
         setattr(self.hostgroups, '_id_contact_heap', dict())
         setattr(self.servicegroups, '_id_contact_heap', dict())
 
-        [self.hosts._id_contact_heap.setdefault(get_obj_full_name(c), []).append(k) for (k, v) in self.hosts.items.iteritems() for c in v.contacts]
+        [self.hosts._id_contact_heap.setdefault(get_obj_full_name(c), []).append(k) for (k, v) in self.hosts.items.items() for c in v.contacts]
         for c in self.hosts._id_contact_heap.keys():
             self.hosts._id_contact_heap[c].sort(key=lambda x: get_obj_full_name(self.hosts.items[x]))
 
         # strict: one must be an explicitly contact of a service in order to see it.
         if self.service_authorization_strict:
-            [self.services._id_contact_heap.setdefault(get_obj_full_name(c), []).append(k) for (k, v) in self.services.items.iteritems() for c in v.contacts]
+            [self.services._id_contact_heap.setdefault(get_obj_full_name(c), []).append(k) for (k, v) in self.services.items.items() for c in v.contacts]
         else:
             # 1. every host contact automatically becomes a service contact
-            [self.services._id_contact_heap.setdefault(get_obj_full_name(c), []).append(k) for (k, v) in self.services.items.iteritems() for c in v.host.contacts]
+            [self.services._id_contact_heap.setdefault(get_obj_full_name(c), []).append(k) for (k, v) in self.services.items.items() for c in v.host.contacts]
             # 2. explicit service contacts
-            [self.services._id_contact_heap.setdefault(get_obj_full_name(c), []).append(k) for (k, v) in self.services.items.iteritems() for c in v.contacts]
+            [self.services._id_contact_heap.setdefault(get_obj_full_name(c), []).append(k) for (k, v) in self.services.items.items() for c in v.contacts]
         # services without contacts inherit the host's contacts (no matter of strict or loose)
-        [self.services._id_contact_heap.setdefault(get_obj_full_name(c), []).append(k) for (k, v) in self.services.items.iteritems() if not v.contacts for c in v.host.contacts]
+        [self.services._id_contact_heap.setdefault(get_obj_full_name(c), []).append(k) for (k, v) in self.services.items.items() if not v.contacts for c in v.host.contacts]
         for c in self.services._id_contact_heap.keys():
             # remove duplicates
             self.services._id_contact_heap[c] = list(set(self.services._id_contact_heap[c]))
@@ -200,7 +200,7 @@ class LiveStatusRegenerator(Regenerator):
                 # only host contacts can be hostgroup-contacts at all
                 # now, which hosts does the contact know?
                 contact_host_ids = set([h for h in self.hosts._id_contact_heap[c]])
-                for (k, v) in self.hostgroups.items.iteritems():
+                for (k, v) in self.hostgroups.items.items():
                     # now look if c is contact of all v.members
                     # we already know the hosts for which c is a contact
                     # self.hosts._id_contact_heap[c] is [(hostname, id), (hostname, id)
@@ -213,7 +213,7 @@ class LiveStatusRegenerator(Regenerator):
                 # only service contacts can be servicegroup-contacts at all
                 # now, which service does the contact know?
                 contact_service_ids = set([h for h in self.services._id_contact_heap[c]])
-                for (k, v) in self.servicegroups.items.iteritems():
+                for (k, v) in self.servicegroups.items.items():
                     # now look if c is contact of all v.members
                     # we already know the services for which c is a contact
                     # self.services._id_contact_heap[c] is [(svcdesc, id), (svcdesc, id)
@@ -225,8 +225,8 @@ class LiveStatusRegenerator(Regenerator):
                         self.servicegroups._id_contact_heap.setdefault(c, []).append(v.id)
         else:
             # loose: a contact of a member becomes contact of the whole group
-            [self.hostgroups._id_contact_heap.setdefault(get_obj_full_name(c), []).append(k) for (k, v) in self.hostgroups.items.iteritems() for h in v.members for c in h.contacts]
-            [self.servicegroups._id_contact_heap.setdefault(get_obj_full_name(c), []).append(k) for (k, v) in self.servicegroups.items.iteritems() for s in v.members for c in s.contacts] # todo: look at mk-livestatus. what about service's host contacts?
+            [self.hostgroups._id_contact_heap.setdefault(get_obj_full_name(c), []).append(k) for (k, v) in self.hostgroups.items.items() for h in v.members for c in h.contacts]
+            [self.servicegroups._id_contact_heap.setdefault(get_obj_full_name(c), []).append(k) for (k, v) in self.servicegroups.items.items() for s in v.members for c in s.contacts] # todo: look at mk-livestatus. what about service's host contacts?
         for c in self.hostgroups._id_contact_heap.keys():
             # remove duplicates
             self.hostgroups._id_contact_heap[c] = list(set(self.hostgroups._id_contact_heap[c]))
@@ -240,10 +240,10 @@ class LiveStatusRegenerator(Regenerator):
         # For hosts: _id_by_host_name_heap = {'name1':id1, 'name2': id2,...}
         # For services: _id_by_host_name_heap = {'name1':[id1, id2,...], 'name2': [id6, id7,...],...} = hostname maps to list of service_ids
         # For services: _id_by_service_name_heap = {'name1':id1, 'name2': id6,...} = full_service_description maps to service_id
-        setattr(self.hosts, '_id_by_host_name_heap', dict([(get_obj_full_name(v), k) for (k, v) in self.hosts.items.iteritems()]))
-        setattr(self.services, '_id_by_service_name_heap', dict([(get_obj_full_name(v), k) for (k, v) in self.services.items.iteritems()]))
+        setattr(self.hosts, '_id_by_host_name_heap', dict([(get_obj_full_name(v), k) for (k, v) in self.hosts.items.items()]))
+        setattr(self.services, '_id_by_service_name_heap', dict([(get_obj_full_name(v), k) for (k, v) in self.services.items.items()]))
         setattr(self.services, '_id_by_host_name_heap', dict())
-        [self.services._id_by_host_name_heap.setdefault(get_obj_full_name(v.host), []).append(k) for (k, v) in self.services.items.iteritems()]
+        [self.services._id_by_host_name_heap.setdefault(get_obj_full_name(v.host), []).append(k) for (k, v) in self.services.items.items()]
         logger.debug("[Livestatus Regenerator] Id by Hostname heap: %s" % str(self.services._id_by_host_name_heap))
         for hn in self.services._id_by_host_name_heap.keys():
             self.services._id_by_host_name_heap[hn].sort(key=lambda x: get_obj_full_name(self.services[x]))
@@ -251,22 +251,22 @@ class LiveStatusRegenerator(Regenerator):
         # Add another helper structure which allows direct lookup by name
         # For hostgroups: _id_by_hostgroup_name_heap = {'name1':id1, 'name2': id2,...}
         # For servicegroups: _id_by_servicegroup_name_heap = {'name1':id1, 'name2': id2,...}
-        setattr(self.hostgroups, '_id_by_hostgroup_name_heap', dict([(get_obj_full_name(v), k) for (k, v) in self.hostgroups.items.iteritems()]))
-        setattr(self.servicegroups, '_id_by_servicegroup_name_heap', dict([(get_obj_full_name(v), k) for (k, v) in self.servicegroups.items.iteritems()]))
+        setattr(self.hostgroups, '_id_by_hostgroup_name_heap', dict([(get_obj_full_name(v), k) for (k, v) in self.hostgroups.items.items()]))
+        setattr(self.servicegroups, '_id_by_servicegroup_name_heap', dict([(get_obj_full_name(v), k) for (k, v) in self.servicegroups.items.items()]))
 
         # For hosts: key is a hostgroup_name, value is an array with all host_ids of the hosts in this group
         setattr(self.hosts, '_id_by_hostgroup_name_heap', dict())
-        [self.hosts._id_by_hostgroup_name_heap.setdefault(get_obj_full_name(hg), []).append(k) for (k, v) in self.hosts.items.iteritems() for hg in v.hostgroups]
+        [self.hosts._id_by_hostgroup_name_heap.setdefault(get_obj_full_name(hg), []).append(k) for (k, v) in self.hosts.items.items() for hg in v.hostgroups]
         for hg in self.hosts._id_by_hostgroup_name_heap.keys():
             self.hosts._id_by_hostgroup_name_heap[hg].sort(key=lambda x: get_obj_full_name(self.hosts.items[x]))
         # For services: key is a servicegroup_name, value is an array with all service_ids of the services in this group
         setattr(self.services, '_id_by_servicegroup_name_heap', dict())
-        [self.services._id_by_servicegroup_name_heap.setdefault(get_obj_full_name(sg), []).append(k) for (k, v) in self.services.items.iteritems() for sg in v.servicegroups]
+        [self.services._id_by_servicegroup_name_heap.setdefault(get_obj_full_name(sg), []).append(k) for (k, v) in self.services.items.items() for sg in v.servicegroups]
         for sg in self.services._id_by_servicegroup_name_heap.keys():
             self.services._id_by_servicegroup_name_heap[sg].sort(key=lambda x: get_obj_full_name(self.services[x]))
         # For services: key is a hostgroup_name, value is an array with all service_ids of the hosts in this group
         setattr(self.services, '_id_by_hostgroup_name_heap', dict())
-        [self.services._id_by_hostgroup_name_heap.setdefault(get_obj_full_name(hg), []).append(k) for (k, v) in self.services.items.iteritems() for hg in v.host.hostgroups]
+        [self.services._id_by_hostgroup_name_heap.setdefault(get_obj_full_name(hg), []).append(k) for (k, v) in self.services.items.items() for hg in v.host.hostgroups]
         for hg in self.services._id_by_hostgroup_name_heap.keys():
             self.services._id_by_hostgroup_name_heap[hg].sort(key=lambda x: get_obj_full_name(self.services[x]))
 

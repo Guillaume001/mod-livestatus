@@ -308,7 +308,7 @@ livestatus_attribute_map = {
         },
         'custom_variables': {
             'description': 'A dictionary of the custom variables',
-            'function': lambda item, req: [join_with_separators(req, k[1:], v) for k, v in item.customs.iteritems()],
+            'function': lambda item, req: [join_with_separators(req, k[1:], v) for k, v in item.customs.items()],
             'datatype': list,
         },
         'display_name': {
@@ -837,7 +837,7 @@ livestatus_attribute_map = {
         },
         'custom_variables': {
             'description': 'A dictionary of the custom variables',
-            'function': lambda item, req: [join_with_separators(req, k[1:], v) for k, v in item.customs.iteritems()],
+            'function': lambda item, req: [join_with_separators(req, k[1:], v) for k, v in item.customs.items()],
             'datatype': list,
         },
         'custom_variable_names': {
@@ -1707,7 +1707,7 @@ livestatus_attribute_map = {
         },
         'custom_variables': {
             'description': 'A dictionary of the custom variables',
-            'function': lambda item, req: [join_with_separators(req, k[1:], v) for k, v in item.customs.iteritems()],
+            'function': lambda item, req: [join_with_separators(req, k[1:], v) for k, v in item.customs.items()],
             'datatype': list,
         },
         'custom_variable_names': {

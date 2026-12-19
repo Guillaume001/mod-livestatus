@@ -73,7 +73,7 @@ class LFU(object):
         self.storage[key] = data
         if len(self.storage) > self.maxsize:
             for key, _ in nsmallest(self.maxsize // 10,
-                                    self.use_count.iteritems(),
+                                    self.use_count.items(),
                                     key=itemgetter(1)):
                 del self.storage[key], self.use_count[key]
         pass

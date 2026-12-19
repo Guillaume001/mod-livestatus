@@ -186,8 +186,8 @@ class LiveStatusResponse:
         ret = [',' if line_nr else '']
         ret.append('[')
         for item in row:
-            if isinstance(item, unicode):
-                item = item.encode('UTF-8')
+            if isinstance(item, bytes):
+                item = item.decode('utf-8', 'replace')
             ret.append(repr(item))
             ret.append(', ')
         if row:
