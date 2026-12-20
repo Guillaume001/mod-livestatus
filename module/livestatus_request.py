@@ -33,7 +33,8 @@ class LiveStatusRequest:
 
     """A class describing a livestatus request."""
 
-    def __init__(self, data, datamgr, query_cache, db, pnp_path, return_queue, counters):
+    def __init__(self, data, datamgr, query_cache, db, pnp_path, return_queue, counters,
+                 default_command_author=''):
         self.data = data
         # Runtime data form the global LiveStatus object
         self.datamgr = datamgr
@@ -42,6 +43,10 @@ class LiveStatusRequest:
         self.pnp_path = pnp_path
         self.return_queue = return_queue
         self.counters = counters
+        # Contact name attributed to COMMAND lines without an AuthUser
+        # header (module option default_command_author, only passed by the
+        # client thread for trusted clients). Empty -> 'anonymous'.
+        self.default_command_author = default_command_author
 
         self.queries = []
         # Set a timestamp for this specific request
@@ -91,6 +96,11 @@ class LiveStatusRequest:
             for external_cmd in external_cmds:
                 query = LiveStatusCommandQuery(self.datamgr, self.query_cache, self.db,
                                                self.pnp_path, self.return_queue, self.counters)
+                # Fallback submitter identity for COMMAND lines without an
+                # AuthUser header (trusted clients only, see the client
+                # thread): the command query resolves
+                # authuser > default_command_author > 'anonymous'.
+                query.default_command_author = self.default_command_author
                 # Pass the AuthUser line(s) along with the COMMAND line:
                 # previously only the COMMAND line reached the command query,
                 # so the declared AuthUser never arrived and the ExternalCommand

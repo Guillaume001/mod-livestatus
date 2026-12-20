@@ -258,7 +258,22 @@ class LiveStatusClientThread(threading.Thread):
                 403, 'AuthUser header required (require_authuser is enabled)',
                 request_data)
             return
-        response, _ = self.livestatus.handle_request(request_data)
+        # Resolve the default submitter identity for COMMAND lines: when the
+        # client is trusted (allow_commands=1 AND allowed_hosts match or
+        # local unix socket -- enforced above) and sent no AuthUser header
+        # (frontends like Thruk never do), attribute the command to the
+        # configured default_command_author contact instead of 'anonymous'
+        # so the daemon-side enforce_command_authorization check consults
+        # that contact's can_submit_commands rights. An explicit AuthUser
+        # always keeps priority (resolved in the command query). Empty
+        # option -> unchanged behavior ('anonymous').
+        default_command_author = ''
+        if self._request_contains_command(request_data) \
+                and self._client_may_send_commands():
+            default_command_author = getattr(
+                self.livestatus_broker, 'default_command_author', '') or ''
+        response, _ = self.livestatus.handle_request(
+            request_data, default_command_author=default_command_author)
 
         try:
             if not isinstance(response, (LiveStatusListResponse, str, bytes)):

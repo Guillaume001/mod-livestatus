@@ -31,6 +31,13 @@ class LiveStatusCommandQuery(LiveStatusQuery):
 
     my_type = 'command'
 
+    # Fallback submitter identity for COMMAND lines without an AuthUser
+    # header (module option default_command_author). Set by
+    # LiveStatusRequest.parse_input from the request; the client thread
+    # only passes it for trusted clients (allow_commands=1 AND
+    # allowed_hosts match or local unix socket). Empty -> 'anonymous'.
+    default_command_author = ''
+
     def parse_input(self, data):
         """Parse the lines of a livestatus request.
 
@@ -72,12 +79,14 @@ class LiveStatusCommandQuery(LiveStatusQuery):
             # Somehow this line seems to prevent us from sending external
             # commands from THruk with accents:
             # self.extcmd = self.extcmd.decode('utf8', 'replace')
-            # Always attach a submitter identity: the declared AuthUser,
-            # or 'anonymous' when absent, so that the daemon-side
+            # Always attach a submitter identity: the declared AuthUser (priority),
+            # then the configured default_command_author (trusted clients
+            # without an AuthUser header, e.g. Thruk), then 'anonymous'
+            # when absent, so that the daemon-side
             # enforce_command_authorization check fails closed on
             # anonymous submissions instead of treating them as
             # internal/system commands (author=None).
-            author = self.authuser if self.authuser else 'anonymous'
+            author = self.authuser or self.default_command_author or 'anonymous'
             e = ExternalCommand(self.extcmd, author=author)
             self.return_queue.put(e)
             return []

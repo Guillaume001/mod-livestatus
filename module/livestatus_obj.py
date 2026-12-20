@@ -68,9 +68,9 @@ class LiveStatus(object):
             counters = LiveStatusCounters()
         self.counters = counters
 
-    def handle_request(self, data):
+    def handle_request(self, data, default_command_author=''):
         try:
-            return self.handle_request_and_fail(data)
+            return self.handle_request_and_fail(data, default_command_author)
         except LiveStatusQueryError as err:
             # LiveStatusQueryError(404, table)
             # LiveStatusQueryError(450, column)
@@ -90,14 +90,20 @@ class LiveStatus(object):
             response.responseheader = 'fixed16'
         return response.respond()
 
-    def handle_request_and_fail(self, data):
+    def handle_request_and_fail(self, data, default_command_author=''):
         """Execute the livestatus request.
 
         This function creates a LiveStatusRequest instance, calls the parser,
         handles the execution of the request and formatting of the result.
+
+        :param default_command_author: contact name attributed to COMMAND
+        lines that carry no AuthUser header (module option
+        default_command_author, only passed for trusted clients); empty
+        keeps the 'anonymous' attribution.
         """
         request = LiveStatusRequest(data, self.datamgr, self.query_cache, self.db,
-                                    self.pnp_path, self.return_queue, self.counters)
+                                    self.pnp_path, self.return_queue, self.counters,
+                                    default_command_author=default_command_author)
         request.parse_input(data)
         # sort alphabetically on the query type :
         queries = sorted(request.queries, key=lambda q: q.my_type)

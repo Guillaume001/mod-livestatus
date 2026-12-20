@@ -154,6 +154,28 @@ class LiveStatus_broker(BaseModule, Daemon):
                            "allowed_hosts nor a unix socket is configured: external "
                            "commands will be REFUSED from all TCP clients.")
 
+        # Default submitter identity for COMMAND lines sent WITHOUT an
+        # AuthUser header by a trusted client (allow_commands=1 AND the
+        # client matches allowed_hosts or uses the local unix socket).
+        # Frontends like Thruk never send an AuthUser header: without
+        # this option their commands would be attributed to 'anonymous',
+        # which the daemon-side enforce_command_authorization check
+        # refuses fail-closed. The named contact's can_submit_commands /
+        # is_admin rights are then consulted instead. An explicit
+        # AuthUser always takes priority. Empty default (unchanged
+        # behavior): commands without AuthUser stay 'anonymous'.
+        # WARNING: this attributes commands to a contact the client did
+        # not declare -- only configure it for clients you fully trust
+        # (loopback frontend, local unix socket).
+        self.default_command_author = str(
+            getattr(modconf, 'default_command_author', '') or '').strip()
+        if self.default_command_author:
+            logger.info("[Livestatus Broker] default_command_author is set to '%s': "
+                        "COMMAND lines without an AuthUser header from trusted clients "
+                        "will be attributed to this contact (its can_submit_commands "
+                        "rights will be checked daemon-side). Explicit AuthUser headers "
+                        "keep priority." % self.default_command_author)
+
         # Anonymous queries (security audit finding "mod-livestatus/authuser-unverified"):
         # require_authuser is OPT-IN (default 0) for compatibility: Thruk
         # (up to 3.34 at least) never sends an AuthUser header, so a
