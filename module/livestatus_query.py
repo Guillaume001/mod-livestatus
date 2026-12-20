@@ -66,6 +66,35 @@ def gen_limit_filtered(values, maxelements, filterfunc):
 
 #############################################################################
 
+# Regex filter hardening (security audit finding "livestatus-filter-regex-redos").
+# Client-controlled regexes (Filter/WaitCondition operators ~, ~~, !~, !~~)
+# are bounded BEFORE compilation: bounded length, no nested quantifiers,
+# and compiled ONCE per query instead of once per iterated item.
+MAX_REGEX_LENGTH = 128
+# Heuristic: a quantified group inside a quantified group, e.g. (a+)+,
+# (a*)*, (\w+)+$ -- these backtrack exponentially on non-matching input.
+_NESTED_QUANTIFIER_RE = re.compile(r'\([^()]*[+*][^()]*\)\s*[+*{]')
+
+
+def validate_regex_reference(reference):
+    """Bound a client-controlled regex filter reference (ReDoS protection).
+
+    Raises LiveStatusQueryError(400) when the pattern is too long or uses
+    nested quantifiers. Returns the pattern as text otherwise.
+    """
+    if reference is None:
+        return reference
+    pattern = str(reference)
+    if len(pattern) > MAX_REGEX_LENGTH:
+        raise LiveStatusQueryError(
+            400, 'regex filter too long (max %d characters)' % MAX_REGEX_LENGTH)
+    if _NESTED_QUANTIFIER_RE.search(pattern):
+        raise LiveStatusQueryError(
+            400, 'regex filter rejected: nested quantifiers are not allowed '
+                 '(ReDoS protection)')
+    return pattern
+
+
 class LiveStatusQuery(object):
 
     my_type = 'query'
@@ -739,6 +768,26 @@ class LiveStatusQuery(object):
                 reference = reference.decode('utf-8', 'ignore')
         attribute = 'lsm_' + attribute
 
+        # Regex operators (~, ~~, !~, !~~): validate and compile the
+        # client-controlled pattern ONCE per query (ReDoS hardening:
+        # bounded length, nested quantifiers rejected, single compilation
+        # instead of one re.compile per iterated item). Invalid patterns
+        # are rejected with a 400 error at filter construction time.
+        compiled_regex = None
+        compiled_regex_nocase = None
+        if operator in ('~', '!~'):
+            pattern = validate_regex_reference(reference)
+            try:
+                compiled_regex = re.compile(str(pattern))
+            except re.error as exp:
+                raise LiveStatusQueryError(400, 'invalid regex filter: %s' % exp)
+        elif operator in ('~~', '!~~'):
+            pattern = validate_regex_reference(reference)
+            try:
+                compiled_regex_nocase = re.compile(str(pattern), re.I)
+            except re.error as exp:
+                raise LiveStatusQueryError(400, 'invalid regex filter: %s' % exp)
+
         # The filters are closures.
         # Add parameter Class (Host, Service), lookup datatype (default string), convert reference
         def eq_filter(item):
@@ -752,8 +801,7 @@ class LiveStatusQuery(object):
 
         def match_filter(item):
             try:
-                p = re.compile(str(reference))
-                return p.search(getattr(item, attribute)(self))
+                return compiled_regex.search(getattr(item, attribute)(self))
             except Exception:
                 raise LiveStatusQueryError(450, attribute.replace('lsm_', ''))
 
@@ -768,8 +816,7 @@ class LiveStatusQuery(object):
 
         def match_nocase_filter(item):
             try:
-                p = re.compile(str(reference), re.I)
-                return p.search(getattr(item, attribute)(self))
+                return compiled_regex_nocase.search(getattr(item, attribute)(self))
             except Exception:
                 raise LiveStatusQueryError(450, attribute.replace('lsm_', ''))
 

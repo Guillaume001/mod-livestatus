@@ -3,6 +3,7 @@
 class LiveStatusQueryError(Exception):
     messages = {
         200: 'OK',
+        400: 'Invalid GET request: %s',
         403: 'Permission denied: %s',
         404: 'Invalid GET request, no such table \'%s\'',
         450: 'Invalid GET request, no such column \'%s\'',
