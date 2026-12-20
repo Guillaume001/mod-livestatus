@@ -24,3 +24,7 @@
 
 
 from .module import get_instance, properties
+# Re-export the pieces other modules (e.g. mod-logstore-sqlite) retrieve via
+# modulesctx.get_module('livestatus').
+from .livestatus_stack import LiveStatusStack
+from .log_line import LOGCLASS_INVALID, Logline
