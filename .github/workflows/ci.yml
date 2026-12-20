@@ -1,0 +1,82 @@
+# mod-livestatus CI — GitHub Actions.
+#
+# Runs the Python 3 functional test suite of the module (90 tests,
+# unittest, no third-party test dependency) on Python 3.12, 3.13 and
+# 3.14, aligned with the Shinken 3.0 core which targets Python 3.12+.
+#
+# Test dependency: the module tests import shinken.* from a SOURCE
+# TREE, so the shinken core repository is checked out next to this
+# module, reproducing the modules/mod-livestatus layout the tests
+# expect (they add <module_root>/../.. to sys.path). Override
+# SHINKEN_CORE_REPOSITORY / SHINKEN_CORE_REF to test against another
+# fork or branch.
+#
+# WARNING: test.test_livestatus_command_secret imports
+# shinken.misc.sharedsecret, which only exists on the core python3
+# branch once the inter-daemon authentication work is pushed there.
+# Until then this workflow is expected to be red on that test file.
+#
+# Python and the core dependencies are installed with uv, pinned and
+# sha256-verified by the core repository's ci/install-uv.sh (same
+# mechanism as the core CI). The core dependencies come from the core
+# uv.lock only (uv sync --locked at the core root); the module tests
+# themselves have no third-party test dependency (stdlib unittest).
+# actions are pinned by SHA, like the core workflows.
+
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SHINKEN_CORE_REPOSITORY: Guillaume001/shinken
+  SHINKEN_CORE_REF: python3
+
+jobs:
+  test:
+    name: test py${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.12", "3.13", "3.14"]
+    steps:
+      - name: Checkout shinken core (test dependency)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ env.SHINKEN_CORE_REPOSITORY }}
+          ref: ${{ env.SHINKEN_CORE_REF }}
+
+      - name: Checkout mod-livestatus (this repository)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: modules/mod-livestatus
+
+      - name: Install uv (pinned, sha256-verified, from the core repo)
+        run: |
+          INSTALL_DIR="$HOME/.local/bin" ci/install-uv.sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Install Python ${{ matrix.python-version }}
+        run: uv python install "${{ matrix.python-version }}"
+
+      - name: Install the core dependencies (uv.lock, hash-verified)
+        run: uv sync --locked --python "${{ matrix.python-version }}"
+
+      - name: Run the module test suite (90 tests)
+        working-directory: modules/mod-livestatus
+        run: |
+          PYTHON_BIN="$GITHUB_WORKSPACE/.venv/bin/python"
+          "$PYTHON_BIN" -m unittest \
+            test.test_livestatus_command_security \
+            test.test_livestatus_command_author \
+            test.test_livestatus_command_secret \
+            test.test_livestatus_command_audit \
+            test.test_livestatus_default_command_author \
+            test.test_livestatus_regex_budget \
+            test.test_livestatus_regex_limits \
+            test.test_livestatus_require_authuser
