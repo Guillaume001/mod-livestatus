@@ -285,7 +285,7 @@ class LiveStatusQueryMetainfo(object):
 
     def split_option(self, line, splits=1):
         """Like split_commands, but converts numbers to int data type"""
-        x = map(lambda i: (i.isdigit() and int(i)) or i, [token.strip() for token in re.split(r"[\s]+", line, splits)])
+        x = list(map(lambda i: (i.isdigit() and int(i)) or i, [token.strip() for token in re.split(r"[\s]+", line, splits)]))
         return x
 
     def split_option_with_columns(self, line):
@@ -389,7 +389,7 @@ class LiveStatusQueryMetainfo(object):
                 except Exception as exp:
                     only_hosts = False
                 if only_hosts:
-                    if len(hosts) == len(filter(lambda x: x[0] == 'Filter' and x[1] == 'name', self.structured_data)):
+                    if len(hosts) == len(list(filter(lambda x: x[0] == 'Filter' and x[1] == 'name', self.structured_data))):
                         hosts = list(set(hosts))
                         hosts.sort()
                         self.query_hints['target'] = HINT_HOSTS
@@ -439,7 +439,7 @@ class LiveStatusQueryMetainfo(object):
                 except Exception as exp:
                     only_hosts = False
                 if only_hosts:
-                    if len(hosts) == len(filter(lambda x: x[0] == 'Filter' and x[1] == 'host_name', self.structured_data)):
+                    if len(hosts) == len(list(filter(lambda x: x[0] == 'Filter' and x[1] == 'host_name', self.structured_data))):
                         hosts = list(set(hosts))
                         hosts.sort()
                         self.query_hints['target'] = HINT_SERVICES_BY_HOSTS
@@ -465,7 +465,7 @@ class LiveStatusQueryMetainfo(object):
                 except Exception as exp:
                     only_services = False
                 if only_services:
-                    if len(services) == len(filter(lambda x: x[0] == 'Filter' and x[1] == 'description', self.structured_data)):
+                    if len(services) == len(list(filter(lambda x: x[0] == 'Filter' and x[1] == 'description', self.structured_data))):
 #len([None for stmt in self.structured_data if stmt[0] == 'Filter' and stmt[1] == 'description']):
                         services = set(services)
                         hosts = set([svc[0] for svc in services])

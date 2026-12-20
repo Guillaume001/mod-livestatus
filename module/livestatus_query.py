@@ -120,7 +120,7 @@ class LiveStatusQuery(object):
 
     def split_option(self, line, splits=1):
         """Like split_commands, but converts numbers to int data type"""
-        x = map(lambda i: (i.isdigit() and int(i)) or i, [token.strip() for token in re.split(r"[\s]+", line, splits)])
+        x = list(map(lambda i: (i.isdigit() and int(i)) or i, [token.strip() for token in re.split(r"[\s]+", line, splits)]))
         return x
 
     def split_option_with_columns(self, line):
@@ -346,7 +346,7 @@ class LiveStatusQuery(object):
                 result = self.get_live_data(cs)
 
             if self.stats_query:
-                self.columns = range(num_stats_filters)
+                self.columns = list(range(num_stats_filters))
                 if self.stats_group_by:
                     self.columns = tuple(list(self.stats_group_by) + list(self.columns))
                 if len(self.aliases) == 0:
