@@ -24,6 +24,7 @@
 
 import os
 import re
+from functools import reduce
 
 from shinken.bin import VERSION
 from shinken.macroresolver import MacroResolver
