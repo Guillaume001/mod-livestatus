@@ -1,5 +1,5 @@
-.. image:: https://api.travis-ci.org/shinken-monitoring/mod-livestatus.svg?branch=master
-  :target: https://travis-ci.org/shinken-monitoring/mod-livestatus
+.. image:: https://github.com/shinken-monitoring/mod-livestatus/actions/workflows/ci.yml/badge.svg
+  :target: https://github.com/shinken-monitoring/mod-livestatus/actions/workflows/ci.yml
 .. _livestatus_shinken:
 
 =======================
