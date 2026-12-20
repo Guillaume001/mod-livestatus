@@ -139,14 +139,16 @@ class TestCompileOncePerQuery(unittest.TestCase):
 
     def test_regex_compiled_once_not_per_item(self):
         query = make_query()
-        real_compile = re.compile
+        from module import livestatus_query as lq
+        real_compile = lq.compile_filter_pattern
         calls = []
 
         def counting_compile(*args, **kwargs):
             calls.append(args)
             return real_compile(*args, **kwargs)
 
-        with patch('module.livestatus_query.re.compile', side_effect=counting_compile):
+        with patch('module.livestatus_query.compile_filter_pattern',
+                   side_effect=counting_compile):
             filt = query.make_filter('~', 'name', '^web')
             # Filter several items: no additional compilation may happen.
             for name in ('web-01', 'web-02', 'db-01', 'web-03'):

@@ -95,6 +95,48 @@ def validate_regex_reference(reference):
     return pattern
 
 
+# Evaluation budget (residual ReDoS protection, follows the static
+# hardening above): the static validation does NOT catch every
+# catastrophic pattern (e.g. overlapping alternation like (a|aa)+$).
+# When the "regex" module is available, client patterns are compiled
+# with it and every search gets a per-call TIMEOUT: on budget
+# exhaustion the query is aborted with a 400 error instead of burning
+# CPU. Without the "regex" module we fall back to "re" (no runtime
+# budget) and warn once at import time -- install the "regex" package
+# (declared in the main repo dependencies) to enable the budget.
+try:
+    import regex as _budget_regex
+    _REGEX_COMPILE_ERRORS = (re.error, _budget_regex.error)
+except ImportError:
+    _budget_regex = None
+    _REGEX_COMPILE_ERRORS = (re.error,)
+    logger.warning("[Livestatus] 'regex' module not available: the ReDoS "
+                   "evaluation budget is INACTIVE (static validation only). "
+                   "Install the 'regex' package to enable it.")
+
+# Per-search evaluation budget in seconds (tunable via env var).
+REGEX_EVAL_TIMEOUT = float(os.environ.get('SHINKEN_LIVESTATUS_REGEX_TIMEOUT', '2.0'))
+
+
+def compile_filter_pattern(pattern, flags=0):
+    """Compile a client-controlled filter pattern with the budgeted
+    engine when available (see REGEX_EVAL_TIMEOUT)."""
+    if _budget_regex is not None:
+        return _budget_regex.compile(pattern, flags)
+    return re.compile(pattern, flags)
+
+
+def budgeted_search(compiled, value):
+    """Search a value with the evaluation budget.
+
+    Raises TimeoutError when the budget is exhausted (regex engine
+    only); callers convert it into a query error.
+    """
+    if _budget_regex is not None:
+        return compiled.search(value, timeout=REGEX_EVAL_TIMEOUT)
+    return compiled.search(value)
+
+
 class LiveStatusQuery(object):
 
     my_type = 'query'
@@ -771,21 +813,22 @@ class LiveStatusQuery(object):
         # Regex operators (~, ~~, !~, !~~): validate and compile the
         # client-controlled pattern ONCE per query (ReDoS hardening:
         # bounded length, nested quantifiers rejected, single compilation
-        # instead of one re.compile per iterated item). Invalid patterns
+        # instead of one re.compile per iterated item, evaluation budget
+        # via the "regex" engine when available). Invalid patterns
         # are rejected with a 400 error at filter construction time.
         compiled_regex = None
         compiled_regex_nocase = None
         if operator in ('~', '!~'):
             pattern = validate_regex_reference(reference)
             try:
-                compiled_regex = re.compile(str(pattern))
-            except re.error as exp:
+                compiled_regex = compile_filter_pattern(str(pattern))
+            except _REGEX_COMPILE_ERRORS as exp:
                 raise LiveStatusQueryError(400, 'invalid regex filter: %s' % exp)
         elif operator in ('~~', '!~~'):
             pattern = validate_regex_reference(reference)
             try:
-                compiled_regex_nocase = re.compile(str(pattern), re.I)
-            except re.error as exp:
+                compiled_regex_nocase = compile_filter_pattern(str(pattern), re.I)
+            except _REGEX_COMPILE_ERRORS as exp:
                 raise LiveStatusQueryError(400, 'invalid regex filter: %s' % exp)
 
         # The filters are closures.
@@ -801,7 +844,14 @@ class LiveStatusQuery(object):
 
         def match_filter(item):
             try:
-                return compiled_regex.search(getattr(item, attribute)(self))
+                return budgeted_search(compiled_regex, getattr(item, attribute)(self))
+            except TimeoutError:
+                # ReDoS evaluation budget exhausted: abort the query
+                # instead of burning CPU (must be caught BEFORE the
+                # generic Exception below).
+                raise LiveStatusQueryError(
+                    400, 'regex evaluation timeout (ReDoS protection budget '
+                         'of %.1fs exceeded)' % REGEX_EVAL_TIMEOUT)
             except Exception:
                 raise LiveStatusQueryError(450, attribute.replace('lsm_', ''))
 
@@ -816,7 +866,11 @@ class LiveStatusQuery(object):
 
         def match_nocase_filter(item):
             try:
-                return compiled_regex_nocase.search(getattr(item, attribute)(self))
+                return budgeted_search(compiled_regex_nocase, getattr(item, attribute)(self))
+            except TimeoutError:
+                raise LiveStatusQueryError(
+                    400, 'regex evaluation timeout (ReDoS protection budget '
+                         'of %.1fs exceeded)' % REGEX_EVAL_TIMEOUT)
             except Exception:
                 raise LiveStatusQueryError(450, attribute.replace('lsm_', ''))
 
