@@ -238,8 +238,30 @@ class LiveStatusClientThread(threading.Thread):
         # (downtimes, comments, check forcing...). Refuse them unless this
         # client is explicitly allowed to send them, BEFORE any parsing or
         # execution happens.
-        if self._request_contains_command(request_data) \
-                and not self._client_may_send_commands():
+        contains_command = self._request_contains_command(request_data)
+        may_send_commands = self._client_may_send_commands() \
+            if contains_command else False
+        # Resolve the default submitter identity for COMMAND lines: when the
+        # client is trusted (allow_commands=1 AND allowed_hosts match or
+        # local unix socket -- enforced below) and sent no AuthUser header
+        # (frontends like Thruk never do), attribute the command to the
+        # configured default_command_author contact instead of 'anonymous'
+        # so the daemon-side enforce_command_authorization check consults
+        # that contact's can_submit_commands rights. An explicit AuthUser
+        # always keeps priority (resolved in the command query). Empty
+        # option -> unchanged behavior ('anonymous').
+        default_command_author = ''
+        if may_send_commands:
+            default_command_author = getattr(
+                self.livestatus_broker, 'default_command_author', '') or ''
+        # Audit F3 option C: log every RECEIVED command (whether it will
+        # be accepted or refused by the gates below) with the declared
+        # author, the client address and the full command line -- the
+        # audit trail must exist even for refused commands. The outcome
+        # (executed / REFUSED) is logged daemon-side.
+        if contains_command:
+            self._audit_log_commands(request_data, default_command_author)
+        if contains_command and not may_send_commands:
             self._send_error_response(
                 403, 'external commands are not allowed for this client',
                 request_data)
@@ -258,20 +280,6 @@ class LiveStatusClientThread(threading.Thread):
                 403, 'AuthUser header required (require_authuser is enabled)',
                 request_data)
             return
-        # Resolve the default submitter identity for COMMAND lines: when the
-        # client is trusted (allow_commands=1 AND allowed_hosts match or
-        # local unix socket -- enforced above) and sent no AuthUser header
-        # (frontends like Thruk never do), attribute the command to the
-        # configured default_command_author contact instead of 'anonymous'
-        # so the daemon-side enforce_command_authorization check consults
-        # that contact's can_submit_commands rights. An explicit AuthUser
-        # always keeps priority (resolved in the command query). Empty
-        # option -> unchanged behavior ('anonymous').
-        default_command_author = ''
-        if self._request_contains_command(request_data) \
-                and self._client_may_send_commands():
-            default_command_author = getattr(
-                self.livestatus_broker, 'default_command_author', '') or ''
         response, _ = self.livestatus.handle_request(
             request_data, default_command_author=default_command_author)
 
@@ -284,6 +292,44 @@ class LiveStatusClientThread(threading.Thread):
         except LiveStatusQueryError as err:
             code, detail = err.args
             self._send_error_response(code, detail, request_data)
+
+    def _audit_log_commands(self, request_data, default_command_author):
+        """Audit log (F3 option C) of every RECEIVED COMMAND line:
+        declared author, client address and full command line.
+
+        Called for accepted AND refused commands (the audit trail must
+        exist for both); the execution outcome is logged daemon-side.
+        The author resolution mirrors livestatus_command_query.py:
+        explicit AuthUser > default_command_author > 'anonymous'. AuthUser
+        is self-declared (not an authentication) -- this log is the audit
+        trail, the access boundary is allowed_hosts / the unix socket.
+        """
+        declared_authuser = None
+        commands = []
+        for line in request_data.splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            # Tools like NagVis send KEYWORD:option, and we prefer to have
+            # a space following the:
+            if ':' in line and ' ' not in line:
+                line = line.replace(':', ': ')
+            keyword = line.split(' ')[0].rstrip(':')
+            if keyword == 'AuthUser':
+                declared_authuser = line.split(' ', 1)[1] if ' ' in line else ''
+            elif keyword == 'COMMAND':
+                commands.append(line.split(' ', 1)[1] if ' ' in line else line)
+        author = declared_authuser or default_command_author or 'anonymous'
+        if isinstance(self.client_address, tuple):
+            client = '%s:%s' % (self.client_address[0], self.client_address[1])
+        else:
+            client = 'unix:%s' % (self.client_address,)
+        for command in commands:
+            # Module-level logger: same object as self.logger in
+            # production, but robust for clients built without __init__.
+            logger.info(
+                "[Livestatus Audit] COMMAND from %s author=%s: %s",
+                client, author, command)
 
     @staticmethod
     def _request_has_authuser(request_data):
