@@ -140,6 +140,19 @@ class LiveStatus_broker(BaseModule, Daemon):
             self.group_authorization_strict = True
         else:
             self.group_authorization_strict = False
+        # External commands (COMMAND lines) are administrative actions
+        # (downtimes, comments, check forcing...). They are DISABLED by
+        # default: enabling them requires allow_commands=1 AND, for TCP
+        # clients, a matching allowed_hosts entry (clients on the local
+        # unix socket are trusted via the socket file permissions).
+        self.allow_commands = str(getattr(modconf, 'allow_commands', '0')).lower() in (
+            '1', 'true', 'yes', 'on')
+        if self.allow_commands and not self.allowed_hosts and not self.socket:
+            # Fail closed: without allowed_hosts nor unix socket, no TCP
+            # client will be allowed to send commands anyway.
+            logger.warning("[Livestatus Broker] allow_commands is enabled but neither "
+                           "allowed_hosts nor a unix socket is configured: external "
+                           "commands will be REFUSED from all TCP clients.")
 
         #  This is an "artificial" module which is used when an old-style
         #  shinken-specific.cfg without a separate logstore-module is found.
@@ -358,11 +371,20 @@ class LiveStatus_broker(BaseModule, Daemon):
             # I f the socket dir is not existing, create it
             if not os.path.exists(os.path.dirname(self.socket)):
                 os.mkdir(os.path.dirname(self.socket))
-            os.umask(0)
-            sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-            sock.setblocking(0)
-            sock.bind(self.socket)
-            sock.listen(backlog)
+            # Create the socket with restricted permissions (0660). The
+            # previous code called os.umask(0), which made the socket
+            # world-writable (0777) AND leaked that permissive umask to
+            # the whole broker process. Save/restore the umask around the
+            # bind and enforce the mode explicitly.
+            old_umask = os.umask(0o117)  # 0777 & ~0117 = 0660
+            try:
+                sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                sock.setblocking(0)
+                sock.bind(self.socket)
+                sock.listen(backlog)
+            finally:
+                os.umask(old_umask)
+            os.chmod(self.socket, 0o660)
             self.listeners.append(sock)
             logger.info("[Livestatus Broker] listening on unix socket: %s" % str(self.socket))
 

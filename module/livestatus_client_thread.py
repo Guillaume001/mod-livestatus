@@ -234,6 +234,16 @@ class LiveStatusClientThread(threading.Thread):
         # query processing work on text, so decode it once here (Python 3).
         if isinstance(request_data, bytes):
             request_data = request_data.decode('utf-8', 'replace')
+        # Security: COMMAND lines are administrative external commands
+        # (downtimes, comments, check forcing...). Refuse them unless this
+        # client is explicitly allowed to send them, BEFORE any parsing or
+        # execution happens.
+        if self._request_contains_command(request_data) \
+                and not self._client_may_send_commands():
+            self._send_error_response(
+                403, 'external commands are not allowed for this client',
+                request_data)
+            return
         response, _ = self.livestatus.handle_request(request_data)
 
         try:
@@ -244,12 +254,51 @@ class LiveStatusClientThread(threading.Thread):
                 self.send_response(response)
         except LiveStatusQueryError as err:
             code, detail = err.args
-            response = LiveStatusResponse()
-            response.set_error(code, detail)
-            if 'fixed16' in request_data:
-                response.responseheader = 'fixed16'
-            output, _ = response.respond()
-            self.send_response(output)
+            self._send_error_response(code, detail, request_data)
+
+    @staticmethod
+    def _request_contains_command(request_data):
+        """True if the request holds at least one COMMAND line.
+
+        Mirrors the keyword parsing of livestatus_request.py.
+        """
+        for line in request_data.splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            # Tools like NagVis send KEYWORD:option, and we prefer to have
+            # a space following the:
+            if ':' in line and ' ' not in line:
+                line = line.replace(':', ': ')
+            keyword = line.split(' ')[0].rstrip(':')
+            if keyword == 'COMMAND':
+                return True
+        return False
+
+    def _client_may_send_commands(self):
+        """True if this client is allowed to submit external commands.
+
+        Commands are disabled unless the module configuration explicitly
+        enables them (allow_commands). TCP clients must then match an
+        allowed_hosts entry; clients on the local unix socket are trusted
+        through the socket file permissions (0660).
+        """
+        broker = self.livestatus_broker
+        if not getattr(broker, 'allow_commands', False):
+            return False
+        if not isinstance(self.client_address, tuple):
+            # Unix socket client: local, restricted by file permissions.
+            return True
+        client_ip = self.client_address[0]
+        return client_ip in getattr(broker, 'allowed_hosts', [])
+
+    def _send_error_response(self, code, detail, request_data):
+        response = LiveStatusResponse()
+        response.set_error(code, detail)
+        if 'fixed16' in request_data:
+            response.responseheader = 'fixed16'
+        output, _ = response.respond()
+        self.send_response(output)
 
     def run(self):
         assert isinstance(self.livestatus, LiveStatus)
