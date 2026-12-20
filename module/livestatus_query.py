@@ -697,15 +697,18 @@ class LiveStatusQuery(object):
                 # Calc statistics over _all_ elements of groups
                 # which share the same stats_filter_by
                 for group in groupedresult:
-                    resultdict[group][stats_number] = postprocess(filter(filtfunc, groupedresult[group]))
+                    # Python 3: filter() returns a lazy iterator, not a list.
+                    # Materialize it: the postprocessors rely on list
+                    # semantics (len(), `item != []`, single pass).
+                    resultdict[group][stats_number] = postprocess(list(filter(filtfunc, groupedresult[group])))
             else:
                 # Calc statistics over _all_ elements of filtresult
                 if isinstance(filtresult, list):
-                    resultdict[stats_number] = postprocess(filter(filtfunc, filtresult))
+                    resultdict[stats_number] = postprocess(list(filter(filtfunc, filtresult)))
                 else:
                     # it's a generator
                     filtresult = list(filtresult)
-                    resultdict[stats_number] = postprocess(filter(filtfunc, filtresult))
+                    resultdict[stats_number] = postprocess(list(filter(filtfunc, filtresult)))
         if self.stats_group_by:
             for group in resultdict:
                 result.append(resultdict[group])
