@@ -55,6 +55,7 @@ class LiveStatusRequest:
 
         """
         external_cmds = []
+        authuser_lines = []
         query_cmds = []
         wait_cmds = []
         for line in data.splitlines():
@@ -74,13 +75,28 @@ class LiveStatusRequest:
                 wait_cmds.append(line)
             elif keyword in ('COMMAND',):
                 external_cmds.append(line)
+            elif keyword in ('AuthUser',):
+                # Security (bypass fix of the enforce_command_authorization
+                # wiring): keep the AuthUser line for the COMMAND queries too.
+                # The declared submitter identity must be attached to the
+                # ExternalCommand (author attribute) so the daemon-side
+                # enforce_command_authorization check can act on it.
+                # GET queries keep seeing the line via query_cmds (unchanged
+                # behavior).
+                authuser_lines.append(line)
+                query_cmds.append(line)
             else:
                 query_cmds.append(line)
         if len(external_cmds) > 0:
             for external_cmd in external_cmds:
                 query = LiveStatusCommandQuery(self.datamgr, self.query_cache, self.db,
                                                self.pnp_path, self.return_queue, self.counters)
-                query.parse_input(external_cmd)
+                # Pass the AuthUser line(s) along with the COMMAND line:
+                # previously only the COMMAND line reached the command query,
+                # so the declared AuthUser never arrived and the ExternalCommand
+                # author was always 'anonymous' (the daemon-side authorization
+                # check then could not map the submitter to a contact).
+                query.parse_input('\n'.join([external_cmd] + authuser_lines))
                 self.queries.append(query)
         if len(wait_cmds) > 1:
             query = LiveStatusWaitQuery(self.datamgr, self.query_cache, self.db,
