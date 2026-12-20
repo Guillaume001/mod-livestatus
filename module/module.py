@@ -88,6 +88,11 @@ from .log_line import (
 def full_safe_close(socket):
     try:
         socket.shutdown(2)
+    except OSError as err:
+        # EBADF: socket already closed (do_stop() can be called twice,
+        # see do_stop() below) -> nothing left to do, stay silent
+        if err.errno != errno.EBADF:
+            logger.warning('Error on socket shutdown: %s' % err)
     except Exception as err:
         logger.warning('Error on socket shutdown: %s' % err)
     try:
@@ -155,6 +160,7 @@ class LiveStatus_broker(BaseModule, Daemon):
 
         self.db = None
         self.listeners = []
+        self._stop_done = False
         self._listening_thread = threading.Thread(target=self._listening_thread_run)
 
     def add_compatibility_sqlite_module(self):
@@ -303,6 +309,13 @@ class LiveStatus_broker(BaseModule, Daemon):
                 self.modules_manager.set_to_restart(mod)
 
     def do_stop(self):
+        # do_stop() is called twice on shutdown: at the end of
+        # main_thread_run() and again by BaseModule._main() once main()
+        # returns. Make it idempotent so we never close our sockets twice
+        # (shutdown() on an already-closed socket raises EBADF).
+        if self._stop_done:
+            return
+        self._stop_done = True
         logger.info("[Livestatus Broker] So I quit")
         # client threads could be stopped and joined by the listening_thread..
         for client in self.client_connections.values():
@@ -317,6 +330,7 @@ class LiveStatus_broker(BaseModule, Daemon):
         # inputs must be closed after listening_thread
         for s in self.listeners:
             full_safe_close(s)
+        self.listeners = []
         try:
             self.db.close()
         except Exception as err:
