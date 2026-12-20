@@ -416,23 +416,28 @@ class LiveStatusQuery(object):
             return [x for x in items if cs.filter_func(x)]
 
     def get_list_livedata(self, cs):
+        # Downtimes/comments belong to hosts and services: iterate them
+        # through __itersorted__ with the query hints so that a declared
+        # AuthUser only sees the downtimes/comments of HIS hosts/services
+        # (security audit finding "mod-livestatus/authuser-unverified").
+        # Without an AuthUser hint the full list is returned (compat).
         t = self.table
+        hosts = self.datamgr.rg.hosts.__itersorted__(self.metainfo.query_hints)
+        services = self.datamgr.rg.services.__itersorted__(self.metainfo.query_hints)
         if cs.without_filter:
             res = [y for y in
                         reduce(list.__add__
-                            #, [ getattr(x, t) for x in self.datamgr.rg.services + self.datamgr.rg.hosts
-                                   # if len(getattr(x, t)) > 0 ]
-                            , [getattr(x, t) for x in self.datamgr.rg.services
+                            , [getattr(x, t) for x in services
                                     if len(getattr(x, t)) > 0] +
-                             [getattr(x, t) for x in self.datamgr.rg.hosts
+                             [getattr(x, t) for x in hosts
                                     if len(getattr(x, t)) > 0]
                             , [])
             ]
         else:
             res = [c for c in reduce(list.__add__
-                        , [getattr(x, t) for x in self.datamgr.rg.services
+                        , [getattr(x, t) for x in services
                                 if len(getattr(x, t)) > 0] +
-                         [getattr(x, t) for x in self.datamgr.rg.hosts
+                         [getattr(x, t) for x in hosts
                                 if len(getattr(x, t)) > 0]
                         , []
                         )

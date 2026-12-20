@@ -244,6 +244,17 @@ class LiveStatusClientThread(threading.Thread):
                 403, 'external commands are not allowed for this client',
                 request_data)
             return
+        # Security (audit finding "mod-livestatus/authuser-unverified"): when
+        # require_authuser is enabled, refuse queries carrying no AuthUser
+        # header BEFORE any parsing -- an anonymous query would otherwise get
+        # the full data view. AuthUser stays self-declared (not an
+        # authentication); see module.py require_authuser comment.
+        if getattr(self.livestatus_broker, 'require_authuser', False) \
+                and not self._request_has_authuser(request_data):
+            self._send_error_response(
+                403, 'AuthUser header required (require_authuser is enabled)',
+                request_data)
+            return
         response, _ = self.livestatus.handle_request(request_data)
 
         try:
@@ -255,6 +266,25 @@ class LiveStatusClientThread(threading.Thread):
         except LiveStatusQueryError as err:
             code, detail = err.args
             self._send_error_response(code, detail, request_data)
+
+    @staticmethod
+    def _request_has_authuser(request_data):
+        """True if the request carries an AuthUser header line.
+
+        Mirrors the keyword parsing of livestatus_request.py.
+        """
+        for line in request_data.splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            # Tools like NagVis send KEYWORD:option, and we prefer to have
+            # a space following the:
+            if ':' in line and ' ' not in line:
+                line = line.replace(':', ': ')
+            keyword = line.split(' ')[0].rstrip(':')
+            if keyword == 'AuthUser':
+                return True
+        return False
 
     @staticmethod
     def _request_contains_command(request_data):

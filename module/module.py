@@ -154,6 +154,24 @@ class LiveStatus_broker(BaseModule, Daemon):
                            "allowed_hosts nor a unix socket is configured: external "
                            "commands will be REFUSED from all TCP clients.")
 
+        # Anonymous queries (security audit finding "mod-livestatus/authuser-unverified"):
+        # by default (require_authuser=0) a query without an AuthUser header gets
+        # the full data view -- historical behavior, kept for compatibility with
+        # monitoring scripts and frontends. With require_authuser=1, queries
+        # WITHOUT an AuthUser header are refused (403) before parsing.
+        # WARNING: AuthUser is SELF-DECLARED and is NOT an authentication -- it
+        # only scopes the visibility of contact-scoped tables. Real access
+        # control comes from allowed_hosts, the unix socket permissions (0660)
+        # and/or an authenticating frontend in front of livestatus.
+        self.require_authuser = str(getattr(modconf, 'require_authuser', '0')).lower() in (
+            '1', 'true', 'yes', 'on')
+        if self.require_authuser:
+            logger.warning("[Livestatus Broker] require_authuser is enabled: queries "
+                           "without an AuthUser header will be refused (403). Note that "
+                           "AuthUser is self-declared and is NOT an authentication: "
+                           "combine it with allowed_hosts / unix socket 0660 / an "
+                           "authenticating frontend for real access control.")
+
         #  This is an "artificial" module which is used when an old-style
         #  shinken-specific.cfg without a separate logstore-module is found.
         self.compat_sqlite = {
