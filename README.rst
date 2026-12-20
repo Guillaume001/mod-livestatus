@@ -141,6 +141,34 @@ enable them (``allow_commands 1``), remember:
   AuthUser header (Thruk never sends one) to a named contact -- only
   configure it for clients you fully trust (loopback frontend, local
   unix socket).
+* **Real command authentication (opt-in)**: set ``require_command_secret 1``
+  to demand the inter-daemon shared secret in every COMMAND request.
+  The client must add an ``X-Shinken-Token: <token>`` line to its
+  query; the token is read from the same file as the inter-daemon HTTP
+  authentication (``/etc/shinken/shared_secret`` by default, override
+  with ``command_secret_file`` or the ``SHINKEN_SHARED_SECRET_FILE``
+  environment variable) and is **verified** (constant-time comparison),
+  unlike the self-declared AuthUser. A missing or wrong token is
+  refused (403) with a WARNING carrying the client address; if no
+  secret could be loaded, ALL commands are refused (fail-closed).
+  Default is ``0`` because frontends like Thruk (up to 3.34) cannot
+  send the token -- enable it only for clients you control (scripts,
+  API consumers). Example::
+
+      define module {
+          module_name             livestatus
+          module_type             livestatus
+          host                    127.0.0.1
+          port                    50000
+          allow_commands          1
+          allowed_hosts           127.0.0.1
+          require_command_secret  1
+          # command_secret_file   /etc/shinken/shared_secret
+      }
+
+      # client side (raw LQL over TCP 50000):
+      #   COMMAND [ts] SCHEDULE_HOST_CHECK;myhost;ts
+      #   X-Shinken-Token: <content of /etc/shinken/shared_secret>
 
 .. _Shinken mapping.py methods: https://github.com/shinken-monitoring/mod-livestatus/blob/master/module/mapping.py
 .. _MK Livestatus reference methods and query language definition: http://mathias-kettner.de/checkmk_livestatus.html

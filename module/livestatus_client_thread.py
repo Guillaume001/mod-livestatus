@@ -261,6 +261,37 @@ class LiveStatusClientThread(threading.Thread):
         # (executed / REFUSED) is logged daemon-side.
         if contains_command:
             self._audit_log_commands(request_data, default_command_author)
+        # Audit F3 option A: when require_command_secret is enabled
+        # (OPT-IN, default 0 for Thruk compatibility), every COMMAND
+        # request must carry the inter-daemon shared secret in an
+        # 'X-Shinken-Token:' line. The secret is VERIFIED here (constant
+        # time comparison) -- unlike the self-declared AuthUser, it is a
+        # real authentication of the command submitter. Missing or wrong
+        # token -> refused (403) with a WARNING carrying the client
+        # address. Fail-closed: if the broker loaded no secret, every
+        # COMMAND is refused.
+        if contains_command and getattr(
+                self.livestatus_broker, 'require_command_secret', False):
+            import hmac
+            from shinken.misc.sharedsecret import HEADER_NAME
+            expected = getattr(self.livestatus_broker, 'command_secret', '') or ''
+            presented = self._request_token(request_data) or ''
+            if not expected or not presented \
+                    or not hmac.compare_digest(expected, presented):
+                if isinstance(self.client_address, tuple):
+                    client = '%s:%s' % (self.client_address[0],
+                                        self.client_address[1])
+                else:
+                    client = 'unix:%s' % (self.client_address,)
+                logger.warning(
+                    "[Livestatus] COMMAND refused from %s: missing or "
+                    "invalid shared secret (%s line, require_command_secret "
+                    "is enabled)", client, HEADER_NAME)
+                self._send_error_response(
+                    403, 'command shared secret required '
+                         '(%s line, require_command_secret is enabled)'
+                         % HEADER_NAME, request_data)
+                return
         if contains_command and not may_send_commands:
             self._send_error_response(
                 403, 'external commands are not allowed for this client',
@@ -349,6 +380,27 @@ class LiveStatusClientThread(threading.Thread):
             if keyword == 'AuthUser':
                 return True
         return False
+
+    @staticmethod
+    def _request_token(request_data):
+        """Extract the shared secret presented in an 'X-Shinken-Token:'
+        line (audit F3 option A), or None when absent.
+
+        Mirrors the keyword parsing of livestatus_request.py.
+        """
+        from shinken.misc.sharedsecret import HEADER_NAME
+        for line in request_data.splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            # Tools like NagVis send KEYWORD:option, and we prefer to have
+            # a space following the:
+            if ':' in line and ' ' not in line:
+                line = line.replace(':', ': ')
+            keyword = line.split(' ')[0].rstrip(':')
+            if keyword == HEADER_NAME:
+                return line.split(' ', 1)[1].strip() if ' ' in line else ''
+        return None
 
     @staticmethod
     def _request_contains_command(request_data):

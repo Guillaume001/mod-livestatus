@@ -224,6 +224,41 @@ class LiveStatus_broker(BaseModule, Daemon):
                            "data view. Set require_authuser=1 if your clients can "
                            "send an AuthUser header.")
 
+        # Audit F3 option A: shared secret for COMMAND lines (OPT-IN,
+        # default 0 for Thruk compatibility -- Thruk up to 3.34 never
+        # sends it). When enabled, every COMMAND request must carry the
+        # inter-daemon shared token in an 'X-Shinken-Token:' line
+        # (same secret file as the inter-daemon HTTP authentication,
+        # shinken/misc/sharedsecret.py); a missing or wrong token is
+        # refused (403) with a WARNING carrying the client address.
+        # Unlike AuthUser (self-declared), this secret is VERIFIED
+        # (hmac.compare_digest) -- it is a real authentication of the
+        # command submitter.
+        self.require_command_secret = str(
+            getattr(modconf, 'require_command_secret', '0')).lower() in (
+            '1', 'true', 'yes', 'on')
+        self.command_secret_file = str(
+            getattr(modconf, 'command_secret_file', '') or '').strip()
+        self.command_secret = ''
+        if self.require_command_secret:
+            from shinken.misc.sharedsecret import load_token
+            # Empty command_secret_file -> default resolution order
+            # (explicit path > SHINKEN_SHARED_SECRET_FILE env >
+            # /etc/shinken/shared_secret).
+            self.command_secret = load_token(self.command_secret_file or None)
+            if not self.command_secret:
+                logger.warning(
+                    "[Livestatus Broker] require_command_secret is enabled but "
+                    "no shared secret could be loaded (file %s): ALL COMMAND "
+                    "lines will be REFUSED (fail-closed).",
+                    self.command_secret_file or 'default path')
+            else:
+                logger.info(
+                    "[Livestatus Broker] require_command_secret is enabled: "
+                    "COMMAND lines must carry the shared secret in an "
+                    "'X-Shinken-Token:' line (verified, unlike the "
+                    "self-declared AuthUser).")
+
         #  This is an "artificial" module which is used when an old-style
         #  shinken-specific.cfg without a separate logstore-module is found.
         self.compat_sqlite = {

@@ -24,6 +24,8 @@
 
 import time
 
+from shinken.misc.sharedsecret import HEADER_NAME as TOKEN_HEADER_NAME
+
 from .livestatus_query import LiveStatusQuery
 from .livestatus_wait_query import LiveStatusWaitQuery
 from .livestatus_command_query import LiveStatusCommandQuery
@@ -90,6 +92,15 @@ class LiveStatusRequest:
                 # behavior).
                 authuser_lines.append(line)
                 query_cmds.append(line)
+            elif keyword in (TOKEN_HEADER_NAME,):
+                # Audit F3 option A: transport-level credential line
+                # (shared secret for COMMAND lines, verified by the client
+                # thread BEFORE this parsing). It is NOT a query line:
+                # keep it out of query_cmds so it never creates a bogus
+                # LiveStatusQuery. Recognized unconditionally so a client
+                # sending it while the option is disabled does not get a
+                # spurious query error either.
+                pass
             else:
                 query_cmds.append(line)
         if len(external_cmds) > 0:
