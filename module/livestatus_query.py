@@ -722,8 +722,12 @@ class LiveStatusQuery(object):
             converter = find_filter_converter(self.table, 'lsm_'+attribute)
             if converter:
                 reference = converter(reference)
-            if isinstance(reference, str):
-                reference = reference.decode('utf8','ignore')
+            # Python 3: the request is decoded to text at the socket
+            # boundary, so reference is already a str. Only decode when
+            # it is actually bytes (the py2 check was inverted: str was
+            # bytes there, so it decoded str and crashed on unicode).
+            if isinstance(reference, bytes):
+                reference = reference.decode('utf-8', 'ignore')
         attribute = 'lsm_' + attribute
 
         # The filters are closures.

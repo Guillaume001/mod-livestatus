@@ -165,7 +165,12 @@ class LiveStatusResponse:
                 return str(value)
             except UnicodeEncodeError as err:
                 logger.warning('UnicodeEncodeError on str() of: %r : %s' % (value, err))
-                return value.encode('utf-8', 'replace')
+                # Python 3: str() yields text; never return bytes here,
+                # the csv writer expects str. (py2 leftover: str() could
+                # raise UnicodeEncodeError on unicode values back then.)
+                if isinstance(value, bytes):
+                    return value.decode('utf-8', 'replace')
+                return repr(value)
             except Exception as err:
                 logger.warning('Unexpected error on str() of: %r : %s' % (value, err))
                 return ''
@@ -314,7 +319,13 @@ class LiveStatusResponse:
                             l.append(str(value))
                         except UnicodeEncodeError as err:
                             logger.warning('UnicodeEncodeError on str() of: %r : %s' % (value, err))
-                            l.append(value.encode("utf-8", "replace"))
+                            # Python 3: never append bytes here, the line
+                            # is joined as text below (py2 leftover, see
+                            # _format_csv_value).
+                            if isinstance(value, bytes):
+                                l.append(value.decode('utf-8', 'replace'))
+                            else:
+                                l.append(repr(value))
                         except Exception as err:
                             logger.warning('Unexpected error on str() of: %r : %s' % (value, err))
                             l.append("")
