@@ -160,7 +160,9 @@ class LiveStatus_broker(BaseModule, Daemon):
     def add_compatibility_sqlite_module(self):
         if len([m for m in self.modules_manager.instances if m.properties['type'].startswith('logstore_')]) == 0:
             #  this shinken-specific.cfg does not use the new submodules
-            for k in self.compat_sqlite.keys():
+            # Python 3: dict.keys() is a view; iterating it while deleting
+            # raises RuntimeError (dictionary changed size during iteration).
+            for k in list(self.compat_sqlite.keys()):
                 if self.compat_sqlite[k] == None:
                     del self.compat_sqlite[k]
             dbmod = Module(self.compat_sqlite)
