@@ -153,6 +153,29 @@ class LiveStatus_broker(BaseModule, Daemon):
             logger.warning("[Livestatus Broker] allow_commands is enabled but neither "
                            "allowed_hosts nor a unix socket is configured: external "
                            "commands will be REFUSED from all TCP clients.")
+        if self.allow_commands:
+            # Audit F3 option B: AuthUser is SELF-DECLARED, never verified
+            # -- any client that reaches this port and matches
+            # allowed_hosts can declare any contact name. The real access
+            # boundary is allowed_hosts / the unix socket permissions; for
+            # real authentication, put an authenticating reverse-proxy in
+            # front that injects the trusted AuthUser (see README.rst).
+            logger.warning(
+                "[Livestatus Broker] allow_commands is enabled: the AuthUser "
+                "header is SELF-DECLARED and is NOT an authentication. Any "
+                "client matching allowed_hosts (%s) can declare any contact "
+                "name. Restrict allowed_hosts to trusted frontends only, and "
+                "use an authenticating reverse-proxy injecting the AuthUser "
+                "for real access control. Every COMMAND is audit-logged with "
+                "its declared author and client address."
+                % (', '.join(self.allowed_hosts) or 'none'))
+            if self.host == '0.0.0.0':
+                logger.warning(
+                    "[Livestatus Broker] allow_commands is enabled AND the "
+                    "module listens on all interfaces (host=*): external "
+                    "commands are reachable from the network for every "
+                    "allowed_hosts entry. Prefer host=127.0.0.1 with a local "
+                    "reverse-proxy.")
 
         # Default submitter identity for COMMAND lines sent WITHOUT an
         # AuthUser header by a trusted client (allow_commands=1 AND the

@@ -111,5 +111,36 @@ How to enable Livestatus
 
 Very simple, jump to the :ref:`Shinken Broker configuration <the_broker_modules>` section to enable it.
 
+
+Security: deploying external commands (COMMAND lines) safely 
+-------------------------------------------------------------
+
+
+COMMAND lines (downtimes, comments, check forcing...) are administrative
+actions. They are **disabled by default** (``allow_commands 0``). When you
+enable them (``allow_commands 1``), remember:
+
+* The ``AuthUser`` header is **self-declared and is NOT an
+  authentication**: any client that reaches the port and matches
+  ``allowed_hosts`` can declare any contact name. The daemon-side
+  ``enforce_command_authorization`` only checks the rights of the
+  *declared* contact.
+* The real access boundary is ``allowed_hosts`` (exact client IPs) and
+  the unix socket permissions (0660). Keep ``host`` on ``127.0.0.1``
+  whenever possible and restrict ``allowed_hosts`` to your trusted
+  frontends only.
+* For **real authentication**, put an authenticating reverse-proxy in
+  front of livestatus (e.g. Apache/nginx with SSO/LDAP) that injects the
+  trusted ``AuthUser`` header after authenticating the user, and let
+  only the proxy IP in ``allowed_hosts``.
+* Every accepted COMMAND is audit-logged (``[Livestatus Audit]``) with
+  its declared author, the client address and the full command line;
+  the arbiter also logs EXTERNAL COMMAND / REFUSED lines when
+  ``log_external_commands`` is enabled. Monitor these logs.
+* ``default_command_author`` attributes commands sent without an
+  AuthUser header (Thruk never sends one) to a named contact -- only
+  configure it for clients you fully trust (loopback frontend, local
+  unix socket).
+
 .. _Shinken mapping.py methods: https://github.com/shinken-monitoring/mod-livestatus/blob/master/module/mapping.py
 .. _MK Livestatus reference methods and query language definition: http://mathias-kettner.de/checkmk_livestatus.html
