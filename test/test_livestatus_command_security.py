@@ -58,13 +58,21 @@ COMMAND_REQUEST = 'COMMAND [1797771844] ADD_HOST_COMMENT;localhost;1;audit;test\
 GET_REQUEST = 'GET hosts\nColumns: name\n\n'
 
 
-def make_client(address, allow_commands=False, allowed_hosts=None):
-    """Minimal LiveStatusClientThread, without socket/thread init."""
+def make_client(address, allow_commands=False, allowed_hosts=None,
+                require_authuser=False):
+    """Minimal LiveStatusClientThread, without socket/thread init.
+
+    require_authuser defaults to False here on purpose: this file targets
+    COMMAND authorization, not the AuthUser mode (covered by
+    test_livestatus_require_authuser.py). The client-thread fallback is
+    fail-closed (True), so the attribute must be set explicitly.
+    """
     client = object.__new__(LiveStatusClientThread)
     client.client_address = address
     client.livestatus_broker = SimpleNamespace(
         allow_commands=allow_commands,
         allowed_hosts=allowed_hosts or [],
+        require_authuser=require_authuser,
     )
     client.livestatus = MagicMock()
     client.livestatus.handle_request.return_value = ('OK', False)

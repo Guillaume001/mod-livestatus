@@ -155,22 +155,31 @@ class LiveStatus_broker(BaseModule, Daemon):
                            "commands will be REFUSED from all TCP clients.")
 
         # Anonymous queries (security audit finding "mod-livestatus/authuser-unverified"):
-        # by default (require_authuser=0) a query without an AuthUser header gets
-        # the full data view -- historical behavior, kept for compatibility with
-        # monitoring scripts and frontends. With require_authuser=1, queries
-        # WITHOUT an AuthUser header are refused (403) before parsing.
-        # WARNING: AuthUser is SELF-DECLARED and is NOT an authentication -- it
-        # only scopes the visibility of contact-scoped tables. Real access
+        # require_authuser is ENABLED BY DEFAULT (1): queries WITHOUT an
+        # AuthUser header are refused (403) before parsing. Set
+        # require_authuser=0 to restore the historical behavior (anonymous
+        # full data view), e.g. for legacy monitoring scripts that cannot
+        # send an AuthUser header -- MIGRATION NOTE: frontends (Thruk,
+        # NagVis, Multisite) must send an AuthUser header, otherwise their
+        # queries will be refused.
+        # WARNING: AuthUser is SELF-DECLARED and is NOT an authentication --
+        # it only scopes the visibility of contact-scoped tables. Real access
         # control comes from allowed_hosts, the unix socket permissions (0660)
         # and/or an authenticating frontend in front of livestatus.
-        self.require_authuser = str(getattr(modconf, 'require_authuser', '0')).lower() in (
+        self.require_authuser = str(getattr(modconf, 'require_authuser', '1')).lower() in (
             '1', 'true', 'yes', 'on')
         if self.require_authuser:
-            logger.warning("[Livestatus Broker] require_authuser is enabled: queries "
-                           "without an AuthUser header will be refused (403). Note that "
-                           "AuthUser is self-declared and is NOT an authentication: "
-                           "combine it with allowed_hosts / unix socket 0660 / an "
-                           "authenticating frontend for real access control.")
+            logger.info("[Livestatus Broker] require_authuser is enabled (default): "
+                        "queries without an AuthUser header are refused (403). "
+                        "Note that AuthUser is self-declared and is NOT an "
+                        "authentication: combine it with allowed_hosts / unix "
+                        "socket 0660 / an authenticating frontend for real "
+                        "access control.")
+        else:
+            logger.warning("[Livestatus Broker] require_authuser is DISABLED: "
+                           "anonymous queries get the full data view "
+                           "(compatibility mode). Re-enable it unless your "
+                           "clients cannot send an AuthUser header.")
 
         #  This is an "artificial" module which is used when an old-style
         #  shinken-specific.cfg without a separate logstore-module is found.

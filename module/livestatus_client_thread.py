@@ -245,11 +245,14 @@ class LiveStatusClientThread(threading.Thread):
                 request_data)
             return
         # Security (audit finding "mod-livestatus/authuser-unverified"): when
-        # require_authuser is enabled, refuse queries carrying no AuthUser
-        # header BEFORE any parsing -- an anonymous query would otherwise get
-        # the full data view. AuthUser stays self-declared (not an
-        # authentication); see module.py require_authuser comment.
-        if getattr(self.livestatus_broker, 'require_authuser', False) \
+        # require_authuser is enabled (DEFAULT since the J hardening wave),
+        # refuse queries carrying no AuthUser header BEFORE any parsing -- an
+        # anonymous query would otherwise get the full data view. AuthUser
+        # stays self-declared (not an authentication); see module.py
+        # require_authuser comment. The getattr fallback is fail-closed
+        # (True) so that a broker object without the attribute still refuses
+        # anonymous queries.
+        if getattr(self.livestatus_broker, 'require_authuser', True) \
                 and not self._request_has_authuser(request_data):
             self._send_error_response(
                 403, 'AuthUser header required (require_authuser is enabled)',
