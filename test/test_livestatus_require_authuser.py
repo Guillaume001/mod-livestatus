@@ -4,11 +4,12 @@
 """Security regression tests for the livestatus require_authuser option
 (audit finding "mod-livestatus/authuser-unverified"):
 
-- require_authuser is ENABLED BY DEFAULT (1): a query WITHOUT an AuthUser
-  header is refused (403) before any parsing, while a query WITH AuthUser
-  is processed;
-- the historical behavior (anonymous full data view) remains available as
-  an explicit opt-out (require_authuser=0, migration escape hatch);
+- require_authuser is OPT-IN (default 0) for compatibility: Thruk (up to
+  3.34 at least) never sends an AuthUser header, so a default of 1 broke
+  every Thruk frontend. The default keeps the historical anonymous full
+  data view;
+- require_authuser=1 refuses a query WITHOUT an AuthUser header (403)
+  before any parsing, while a query WITH AuthUser is processed;
 - the COMMAND refusal (allow_commands) still takes precedence;
 - downtimes/comments (get_list_livedata) are iterated through
   __itersorted__ with the query hints, so a declared AuthUser only sees
@@ -42,11 +43,12 @@ GET_WITH_AUTH = 'GET hosts\nColumns: name\nAuthUser: contactA\n\n'
 COMMAND_REQUEST = 'COMMAND [1797771844] ADD_HOST_COMMENT;localhost;1;audit;test\n\n'
 
 
-def make_client(address, require_authuser=True, allow_commands=False,
+def make_client(address, require_authuser=False, allow_commands=False,
                 allowed_hosts=None):
     """Minimal LiveStatusClientThread, without socket/thread init.
 
-    require_authuser defaults to True here to mirror the module default.
+    require_authuser defaults to False here to mirror the module default
+    (opt-in, Thruk compatibility).
     """
     client = object.__new__(LiveStatusClientThread)
     client.client_address = address
@@ -68,23 +70,36 @@ def make_broker(**params):
 
 
 class TestRequireAuthuserDefault(unittest.TestCase):
-    """The module-level default must be fail-closed (enabled)."""
+    """The module-level default must be opt-in (disabled) for Thruk
+    compatibility; the hardening is available through require_authuser=1."""
 
-    def test_require_authuser_enabled_by_default(self):
+    def test_require_authuser_disabled_by_default(self):
         broker = make_broker()
-        self.assertTrue(broker.require_authuser)
-
-    def test_require_authuser_explicit_opt_out(self):
-        broker = make_broker(require_authuser='0')
         self.assertFalse(broker.require_authuser)
 
-    def test_anonymous_refused_by_default_at_client_level(self):
-        # Client thread fallback is fail-closed too: a broker object
-        # without the attribute still refuses anonymous queries.
+    def test_require_authuser_explicit_opt_in(self):
+        broker = make_broker(require_authuser='1')
+        self.assertTrue(broker.require_authuser)
+
+    def test_anonymous_allowed_by_default_at_client_level(self):
+        # Client thread fallback matches the module default: a broker
+        # object without the attribute lets anonymous queries through
+        # (Thruk compatibility).
         client = object.__new__(LiveStatusClientThread)
         client.client_address = ('127.0.0.1', 40000)
         client.livestatus_broker = SimpleNamespace(
             allow_commands=False, allowed_hosts=[])
+        client.livestatus = MagicMock()
+        client.livestatus.handle_request.return_value = ('OK', False)
+        client.send_response = MagicMock()
+        client.handle_request(GET_NO_AUTH)
+        client.livestatus.handle_request.assert_called_once()
+
+    def test_anonymous_refused_at_client_level_when_broker_requires_it(self):
+        client = object.__new__(LiveStatusClientThread)
+        client.client_address = ('127.0.0.1', 40000)
+        client.livestatus_broker = SimpleNamespace(
+            require_authuser=True, allow_commands=False, allowed_hosts=[])
         client.livestatus = MagicMock()
         client.livestatus.handle_request.return_value = ('OK', False)
         client.send_response = MagicMock()
@@ -110,9 +125,9 @@ class TestRequireAuthuser(unittest.TestCase):
         client.handle_request(GET_WITH_AUTH)
         client.livestatus.handle_request.assert_called_once()
 
-    def test_anonymous_allowed_with_explicit_opt_out(self):
-        # Migration escape hatch: require_authuser=0 restores the
-        # historical anonymous full data view.
+    def test_anonymous_allowed_with_opt_out(self):
+        # require_authuser=0 (the default) keeps the historical anonymous
+        # full data view.
         client = make_client(('127.0.0.1', 40000), require_authuser=False)
         client.handle_request(GET_NO_AUTH)
         client.livestatus.handle_request.assert_called_once()

@@ -245,14 +245,14 @@ class LiveStatusClientThread(threading.Thread):
                 request_data)
             return
         # Security (audit finding "mod-livestatus/authuser-unverified"): when
-        # require_authuser is enabled (DEFAULT since the J hardening wave),
-        # refuse queries carrying no AuthUser header BEFORE any parsing -- an
+        # require_authuser is enabled (OPT-IN, default 0 for Thruk
+        # compatibility -- Thruk never sends an AuthUser header), refuse
+        # queries carrying no AuthUser header BEFORE any parsing -- an
         # anonymous query would otherwise get the full data view. AuthUser
         # stays self-declared (not an authentication); see module.py
-        # require_authuser comment. The getattr fallback is fail-closed
-        # (True) so that a broker object without the attribute still refuses
-        # anonymous queries.
-        if getattr(self.livestatus_broker, 'require_authuser', True) \
+        # require_authuser comment. The getattr fallback matches the
+        # module.py default (False).
+        if getattr(self.livestatus_broker, 'require_authuser', False) \
                 and not self._request_has_authuser(request_data):
             self._send_error_response(
                 403, 'AuthUser header required (require_authuser is enabled)',

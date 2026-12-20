@@ -64,8 +64,8 @@ def make_client(address, allow_commands=False, allowed_hosts=None,
 
     require_authuser defaults to False here on purpose: this file targets
     COMMAND authorization, not the AuthUser mode (covered by
-    test_livestatus_require_authuser.py). The client-thread fallback is
-    fail-closed (True), so the attribute must be set explicitly.
+    test_livestatus_require_authuser.py). The attribute is set explicitly
+    so these tests do not depend on the module default.
     """
     client = object.__new__(LiveStatusClientThread)
     client.client_address = address
