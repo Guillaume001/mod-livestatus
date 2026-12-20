@@ -47,6 +47,13 @@ class LiveStatusCommandQuery(LiveStatusQuery):
             keyword = line.split(' ')[0].rstrip(':')
             if keyword == 'COMMAND':
                 _, self.extcmd = line.split(' ', 1)
+            elif keyword == 'AuthUser':
+                # Self-declared identity of the submitter, attached to
+                # the ExternalCommand so that the daemon-side
+                # enforce_command_authorization check (can_submit_commands)
+                # can act on it. It remains self-declared: NOT an
+                # authentication (see livestatus.cfg require_authuser).
+                _, self.authuser = line.split(' ', 1)
             else:
                 # This line is not valid or not implemented
                 logger.warning("[Livestatus Broker Command Query] Received a line of input "
@@ -65,6 +72,12 @@ class LiveStatusCommandQuery(LiveStatusQuery):
             # Somehow this line seems to prevent us from sending external
             # commands from THruk with accents:
             # self.extcmd = self.extcmd.decode('utf8', 'replace')
-            e = ExternalCommand(self.extcmd)
+            # Always attach a submitter identity: the declared AuthUser,
+            # or 'anonymous' when absent, so that the daemon-side
+            # enforce_command_authorization check fails closed on
+            # anonymous submissions instead of treating them as
+            # internal/system commands (author=None).
+            author = self.authuser if self.authuser else 'anonymous'
+            e = ExternalCommand(self.extcmd, author=author)
             self.return_queue.put(e)
             return []
