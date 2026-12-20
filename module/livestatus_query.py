@@ -26,6 +26,7 @@ import os
 import re
 import time
 import copy
+from functools import reduce
 
 from shinken.log import logger
 from .mapping import table_class_map, find_filter_converter, list_livestatus_attributes, Problem
